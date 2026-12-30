@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1116" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>RealPool 3D · 真实物理线上台球</title>
+  <script type="module" crossorigin src="./assets/index-BjJOUMc9.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-8OSyJDcH.css">
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-container"></div>
+
+    <!-- Top HUD Bar -->
+    <header id="hud-top" class="hud hidden">
+      <div class="hud-left">
+        <button id="btn-menu" class="icon-btn" title="菜单" aria-label="菜单">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div id="player-a-card" class="player-card active">
+          <div class="player-row">
+            <span class="turn-dot"></span>
+            <span id="player-a-name" class="player-name">玩家 1</span>
+            <span id="player-a-group" class="group-badge">开放球局</span>
+          </div>
+          <div id="player-a-balls" class="mini-balls"></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="match-status" class="status-pill">自由练习</div>
+        <div id="room-code-pill" class="room-pill hidden">
+          <span>房间: <strong id="hud-room-code">------</strong></span>
+          <button id="btn-copy-room" class="tiny-btn">复制链接</button>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="player-b-card" class="player-card hidden">
+          <div class="player-row">
+            <span id="player-b-group" class="group-badge">开放球局</span>
+            <span id="player-b-name" class="player-name">对手</span>
+            <span class="turn-dot"></span>
+          </div>
+          <div id="player-b-balls" class="mini-balls"></div>
+        </div>
+        <button id="btn-camera" class="pill-btn" title="切换视角">
+          <span id="camera-label">球杆视角</span>
+        </button>
+        <button id="btn-customize-hud" class="icon-btn" title="球台与球杆定制" aria-label="球台与球杆定制">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button id="btn-sound" class="icon-btn" title="音效开关" aria-label="音效开关">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button id="btn-fullscreen" class="icon-btn" title="全屏" aria-label="全屏">
+          <svg id="icon-fs-enter" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <svg id="icon-fs-exit" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Physics Telemetry Strip (compact, toggleable) -->
+    <div id="telemetry-bar" class="hud hidden">
+      <span>速度 <b id="tel-speed">0.00</b> m/s</span>
+      <span>转速 <b id="tel-spin">0</b> rpm</span>
+      <span>扎杆 <b id="tel-elev">0°</b></span>
+      <span>状态 <b id="tel-state">静止</b></span>
+    </div>
+
+    <!-- Cue-View Camera Height Control (only visible in Cue-Stick View) -->
+    <div id="cue-height-wrap" class="hud hidden" title="调节球杆视角相机高度">
+      <button id="btn-cam-down" class="cam-step-btn" aria-label="降低视角">−</button>
+      <span class="cam-h-label">视高</span>
+      <input type="range" id="cue-height-slider" min="0" max="100" step="1" value="10" aria-label="球杆视角高度" />
+      <span id="cue-height-val" class="cam-h-val">低</span>
+      <button id="btn-cam-up" class="cam-step-btn" aria-label="抬高视角">+</button>
+    </div>
+
+    <!-- Broadcast Shot Callout Banner (Bank Shot / Combo / Streak!) -->
+    <div id="callout-banner" class="callout-banner hidden"></div>
+
+    <!-- Slow-Mo Replay Active Banner -->
+    <button id="replay-banner" class="replay-banner hud hidden">● 0.45× 慢动作回放中 · 点击跳过</button>
+
+    <!-- Practice Tools (only visible in Practice Mode) -->
+    <div id="practice-tools" class="hud hidden">
+      <button id="btn-undo-shot" class="tool-chip" title="撤回上一杆">↺ 悔杆</button>
+      <button id="btn-replay-shot" class="tool-chip" title="慢动作回放上一杆">▶ 回放</button>
+      <button id="btn-chalk-practice" class="tool-chip chalk-chip" title="擦巧克防止滑杆">🟦 巧克 100%</button>
+      <button id="btn-place-cue" class="tool-chip" title="自由摆放母球">◎ 摆母球</button>
+      <button id="btn-guide-mode" class="tool-chip" title="切换瞄准辅助线">辅助: 真实短线</button>
+      <button id="btn-drill-menu" class="tool-chip" title="切换练习球型">球型</button>
+      <button id="btn-telemetry-toggle" class="tool-chip" title="物理数据">物理数据</button>
+    </div>
+
+    <!-- Match Tools (AI & Online: Chalk + Replay/Quick Chat) -->
+    <div id="online-chat-bar" class="hud hidden">
+      <button id="btn-chalk-match" class="tool-chip chalk-chip" title="擦巧克增加皮头摩擦力">🟦 巧克 100%</button>
+      <button id="btn-replay-ai" class="tool-chip hidden" title="慢动作回放上一杆">▶ 慢放回放</button>
+      <button class="chat-chip online-only" data-msg="好球！👏">好球</button>
+      <button class="chat-chip online-only" data-msg="神仙球！🔥">神仙球</button>
+      <button class="chat-chip online-only" data-msg="失误了 😅">失误了</button>
+      <button class="chat-chip online-only" data-msg="稳住 🎯">稳住</button>
+    </div>
+
+    <!-- Left Side: Power Cue Pull-Back Control -->
+    <div id="power-control-wrap" class="hud hidden">
+      <div class="power-label-top" id="power-cancel-zone">取消</div>
+      <div id="power-track" class="power-track">
+        <div id="power-fill" class="power-fill"></div>
+        <div id="power-cue-handle" class="power-cue-handle">
+          <div class="cue-tip-mini"></div>
+          <div class="cue-shaft-mini"></div>
+          <div class="cue-grip-mini"></div>
+        </div>
+      </div>
+      <div id="power-readout" class="power-readout">0%</div>
+    </div>
+
+    <!-- Right Side: Spin Button + Fine-Tune Aim Wheel -->
+    <div id="right-controls-wrap" class="hud hidden">
+      <button id="btn-spin-open" class="spin-btn" title="击球点/加塞/扎杆">
+        <div class="spin-ball-preview">
+          <div id="spin-dot-preview" class="spin-dot-mini"></div>
+        </div>
+        <span id="spin-btn-label">加塞 0°</span>
+      </button>
+
+      <div id="fine-aim-wrap" class="fine-aim-wrap" title="微调瞄准">
+        <button id="btn-aim-micro-left" class="micro-aim-btn" aria-label="向左微调">▲</button>
+        <div id="fine-aim-wheel" class="fine-aim-wheel">
+          <div id="fine-aim-ticks" class="fine-aim-ticks"></div>
+        </div>
+        <button id="btn-aim-micro-right" class="micro-aim-btn" aria-label="向右微调">▼</button>
+      </div>
+    </div>
+
+    <!-- Ball-in-Hand Confirm Bar -->
+    <div id="bih-banner" class="hud hidden">
+      <span id="bih-text">自由球：拖动桌面上的白色母球到合法位置</span>
+      <button id="btn-bih-confirm" class="primary-btn small">确认摆球</button>
+    </div>
+
+    <!-- Spin & Elevation Modal Overlay -->
+    <div id="spin-modal" class="modal-backdrop hidden">
+      <div class="spin-panel glass-panel">
+        <div class="panel-header">
+          <h3>击球点 & 扎杆控制</h3>
+          <button id="btn-spin-close" class="icon-btn small">✕</button>
+        </div>
+        <div class="spin-pad-area">
+          <div id="spin-pad" class="spin-pad">
+            <div class="spin-cross-h"></div>
+            <div class="spin-cross-v"></div>
+            <div class="spin-safe-ring"></div>
+            <div id="spin-dot" class="spin-dot"></div>
+          </div>
+          <div class="spin-readout-grid">
+            <div><span class="muted">高低杆</span><strong id="spin-val-y">中杆 (0%)</strong></div>
+            <div><span class="muted">左右塞</span><strong id="spin-val-x">无塞 (0%)</strong></div>
+          </div>
+        </div>
+        <div class="elevation-area">
+          <div class="elev-row">
+            <span>球杆抬升角 (扎杆/弧线球)</span>
+            <strong id="elev-val">0°</strong>
+          </div>
+          <input type="range" id="elev-slider" min="0" max="60" step="1" value="0" />
+          <div class="elev-marks">
+            <span>0° 平打</span>
+            <span>20° 轻弧线</span>
+            <span>40° 强弧线</span>
+            <span>60° 扎杆</span>
+          </div>
+        </div>
+        <div class="panel-actions">
+          <button id="btn-spin-reset" class="secondary-btn">重置中心</button>
+          <button id="btn-spin-apply" class="primary-btn">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drill Selector Modal (Practice Mode) -->
+    <div id="drill-modal" class="modal-backdrop hidden">
+      <div class="glass-panel drill-panel">
+        <div class="panel-header">
+          <h3>选择练习球型</h3>
+          <button id="btn-drill-close" class="icon-btn small">✕</button>
+        </div>
+        <div class="drill-grid">
+          <button class="drill-card" data-drill="full8">
+            <strong>标准 15 球开球局 (8球)</strong>
+            <span>完整 8 球排球，自由清台练习</span>
+          </button>
+          <button class="drill-card" data-drill="full9">
+            <strong>标准 9 球菱形开球局</strong>
+            <span>美式职业 9 球排球，练习冲球与清台</span>
+          </button>
+          <button class="drill-card" data-drill="straight">
+            <strong>高/低杆直线球</strong>
+            <span>练习纯拉杆、推杆、定杆控制</span>
+          </button>
+          <button class="drill-card" data-drill="cut">
+            <strong>中远台薄球加塞</strong>
+            <span>体验齿轮效应、齿轮偏移与走位</span>
+          </button>
+          <button class="drill-card" data-drill="bank">
+            <strong>翻袋与库边加塞</strong>
+            <span>顺塞/反塞反弹角度物理实测</span>
+          </button>
+          <button class="drill-card" data-drill="masse">
+            <strong>障碍弧线球 (Massé)</strong>
+            <span>抬高杆尾 + 强左右塞绕球击打</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast / Event Banner -->
+    <div id="toast-banner" class="toast hidden"></div>
+
+    <!-- Main Lobby / Menu Overlay -->
+    <div id="lobby-overlay" class="lobby-overlay">
+      <div class="lobby-card glass-panel">
+        <div class="lobby-brand">
+          <div class="brand-ball"><span>8</span></div>
+          <div>
+            <h1>RealPool 3D</h1>
+            <p class="subtitle">真实 3D 物理引擎 · 手机优化 · 线上双人对战</p>
+          </div>
+        </div>
+
+        <!-- Account Status Bar -->
+        <div id="lobby-account-bar" class="account-bar">
+          <div id="account-guest-view" class="account-row">
+            <div class="account-info">
+              <div class="account-avatar guest">?</div>
+              <div>
+                <div class="account-title">未登录 · 游客模式</div>
+                <div class="account-sub">邮箱登录同步昵称与对战战绩</div>
+              </div>
+            </div>
+            <button id="btn-open-auth" class="primary-btn small">邮箱登录</button>
+          </div>
+          <div id="account-user-view" class="account-row hidden">
+            <div class="account-info">
+              <div id="account-avatar-char" class="account-avatar">球</div>
+              <div class="account-text-col">
+                <div class="account-title">
+                  <span id="account-display-name">台球手</span>
+                  <span id="account-stats-badge" class="stats-pill">0胜 0负</span>
+                </div>
+                <div id="account-display-email" class="account-sub">user@example.com</div>
+              </div>
+            </div>
+            <div class="account-actions">
+              <button id="btn-open-profile" class="secondary-btn small-btn">战绩</button>
+              <button id="btn-quick-logout" class="secondary-btn small-btn">退出</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lobby-name-row">
+          <label for="input-nickname">昵称</label>
+          <input id="input-nickname" type="text" maxlength="14" placeholder="输入你的昵称" />
+          <div class="seg-group" id="seg-ruleset" title="对战规则">
+            <button type="button" class="seg-btn active" data-rule="8ball">8球</button>
+            <button type="button" class="seg-btn" data-rule="9ball">9球</button>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <div class="mode-row-2">
+            <button id="btn-mode-practice" class="mode-btn primary-mode">
+              <div class="mode-title">🎯 自由练习</div>
+              <div class="mode-desc">弧线/悔杆/慢放/6球型</div>
+            </button>
+
+            <div class="mode-btn ai-card-btn">
+              <button id="btn-mode-ai" class="ai-launch-hit">
+                <div class="mode-title">🤖 人机实战</div>
+                <div class="mode-desc" id="ai-mode-sub">标准 8 球 vs 俱乐部 AI</div>
+              </button>
+              <div class="ai-diff-row" id="seg-ai-diff">
+                <button type="button" class="diff-pill" data-diff="easy">新手</button>
+                <button type="button" class="diff-pill active" data-diff="medium">俱乐部</button>
+                <button type="button" class="diff-pill" data-diff="pro">职业</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="online-box">
+            <div class="online-head">
+              <div class="mode-title">🌐 双人线上对战</div>
+              <span id="online-rule-tag" class="rule-tag">8 球对战</span>
+            </div>
+            <div class="online-actions">
+              <button id="btn-online-create" class="primary-btn">创建房间</button>
+              <button id="btn-online-quick" class="secondary-btn">随机匹配</button>
+            </div>
+            <div class="join-row">
+              <input id="input-room-code" type="text" maxlength="6" placeholder="输入 6 位房间号" />
+              <button id="btn-online-join" class="secondary-btn">加入</button>
+            </div>
+            <div id="online-status-text" class="online-status"></div>
+          </div>
+        </div>
+
+        <div class="lobby-footer">
+          <button id="btn-open-customize" class="secondary-btn">🎨 球台与球杆</button>
+          <button id="btn-lobby-fullscreen" class="secondary-btn">⛶ 网页全屏</button>
+          <button id="btn-resume-game" class="primary-btn hidden">返回对局</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Equipment & Table Theme Customization Modal -->
+    <div id="customize-modal" class="modal-backdrop hidden">
+      <div class="glass-panel customize-panel">
+        <div class="panel-header">
+          <h3>🎨 赛级装备与球台定制</h3>
+          <button id="btn-customize-close" class="icon-btn small">✕</button>
+        </div>
+
+        <div class="custom-section-title">台呢材质配色（Simonis 860 精纺）</div>
+        <div class="theme-grid" id="cloth-theme-grid">
+          <button class="theme-card" data-cloth="simonis_blue">
+            <span class="swatch" style="background:linear-gradient(135deg,#1767a8,#0a365c)"></span>
+            <div><strong>赛事电光蓝</strong><span>Matchroom 职业蓝</span></div>
+          </button>
+          <button class="theme-card" data-cloth="tournament_teal">
+            <span class="swatch" style="background:linear-gradient(135deg,#137c5c,#094432)"></span>
+            <div><strong>赛级翠绿</strong><span>经典赛事翡翠绿</span></div>
+          </button>
+          <button class="theme-card" data-cloth="emerald_club">
+            <span class="swatch" style="background:linear-gradient(135deg,#156e3d,#09331c)"></span>
+            <div><strong>英伦墨绿</strong><span>高端绅士俱乐部</span></div>
+          </button>
+          <button class="theme-card" data-cloth="burgundy_vip">
+            <span class="swatch" style="background:linear-gradient(135deg,#7f1f2d,#3e0d14)"></span>
+            <div><strong>酒红爵士</strong><span>复古 VIP 球房</span></div>
+          </button>
+        </div>
+
+        <div class="custom-section-title" style="margin-top:14px">职业手工球杆</div>
+        <div class="cue-grid" id="cue-style-grid">
+          <button class="cue-card" data-cue="ebony_turquoise">
+            <strong>黑檀松石手工杆</strong>
+            <span>经典 4 尖插角 · 硬枫木前肢 · 爱尔兰亚麻</span>
+          </button>
+          <button class="cue-card" data-cue="carbon_pro">
+            <strong>黑科技碳纤维杆 (Pro)</strong>
+            <span>哑光碳纤前肢 · 红色先角垫 · 竞技防滑握把</span>
+          </button>
+          <button class="cue-card" data-cue="rosewood_vintage">
+            <strong>红木卷纹古典杆</strong>
+            <span>珍稀红木镶金 · 蜂蜜枫木 · 栗色皮革握把</span>
+          </button>
+        </div>
+
+        <div class="panel-actions">
+          <button id="btn-customize-done" class="primary-btn">完成设置</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Waiting Room Overlay -->
+    <div id="waiting-overlay" class="modal-backdrop hidden">
+      <div class="glass-panel waiting-panel">
+        <div class="spinner"></div>
+        <h3 id="waiting-title">等待对手加入...</h3>
+        <div id="waiting-room-box" class="waiting-room-code">
+          <span class="muted">房间号</span>
+          <strong id="waiting-code-display">------</strong>
+        </div>
+        <p class="muted small-text">将房间号或邀请链接发给好友，手机打开即可立即开战</p>
+        <div class="panel-actions">
+          <button id="btn-waiting-copy" class="primary-btn">复制邀请链接</button>
+          <button id="btn-waiting-cancel" class="secondary-btn">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="modal-backdrop hidden">
+      <div class="glass-panel gameover-panel">
+        <div id="gameover-icon" class="gameover-icon">🏆</div>
+        <h2 id="gameover-title">胜利！</h2>
+        <p id="gameover-reason" class="muted">成功清台打进黑八</p>
+        <div class="panel-actions">
+          <button id="btn-rematch" class="primary-btn">再来一局</button>
+          <button id="btn-gameover-menu" class="secondary-btn">返回大厅</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Email Auth Modal (Sign In / Sign Up / Email OTP / Password Reset) -->
+    <div id="auth-modal" class="modal-backdrop hidden">
+      <div class="glass-panel auth-panel">
+        <div class="panel-header">
+          <h3 id="auth-modal-title">邮箱登录 / 注册</h3>
+          <button id="btn-auth-close" class="icon-btn small">✕</button>
+        </div>
+
+        <div id="auth-tabs" class="auth-tabs">
+          <button class="auth-tab active" data-tab="login">密码登录</button>
+          <button class="auth-tab" data-tab="register">邮箱注册</button>
+          <button class="auth-tab" data-tab="otp">验证码登录</button>
+        </div>
+
+        <!-- Tab 1: Password Login -->
+        <form id="form-auth-login" class="auth-form">
+          <div class="field-group">
+            <label for="login-email">邮箱地址</label>
+            <input id="login-email" type="email" autocomplete="email" placeholder="name@example.com" required />
+          </div>
+          <div class="field-group">
+            <label for="login-password">密码</label>
+            <input id="login-password" type="password" autocomplete="current-password" minlength="6" placeholder="请输入密码（至少 6 位）" required />
+          </div>
+          <div class="auth-links-row">
+            <button type="button" id="btn-go-forgot" class="link-btn">忘记密码？</button>
+            <button type="button" id="btn-resend-confirm" class="link-btn hidden">重新发送验证邮件</button>
+          </div>
+          <button type="submit" id="btn-login-submit" class="primary-btn full-w">立即登录</button>
+        </form>
+
+        <!-- Tab 2: Email Register -->
+        <form id="form-auth-register" class="auth-form hidden">
+          <div class="field-group">
+            <label for="reg-nickname">球手昵称</label>
+            <input id="reg-nickname" type="text" maxlength="14" placeholder="你在球桌上的显示名称" />
+          </div>
+          <div class="field-group">
+            <label for="reg-email">邮箱地址</label>
+            <input id="reg-email" type="email" autocomplete="email" placeholder="name@example.com" required />
+          </div>
+          <div class="field-group">
+            <label for="reg-password">设置密码</label>
+            <input id="reg-password" type="password" autocomplete="new-password" minlength="6" placeholder="至少 6 位字母或数字" required />
+          </div>
+          <button type="submit" id="btn-register-submit" class="primary-btn full-w">注册邮箱账号</button>
+        </form>
+
+        <!-- Tab 3: Email OTP Quick Login -->
+        <form id="form-auth-otp" class="auth-form hidden">
+          <div class="field-group">
+            <label for="otp-email">邮箱地址</label>
+            <div class="otp-send-row">
+              <input id="otp-email" type="email" autocomplete="email" placeholder="name@example.com" required />
+              <button type="button" id="btn-send-otp" class="secondary-btn small-btn">发送验证码</button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="otp-code">邮箱验证码（6–8 位数字）</label>
+            <input id="otp-code" type="text" inputmode="numeric" maxlength="8" placeholder="输入邮件中收到的验证码" />
+          </div>
+          <button type="submit" id="btn-otp-submit" class="primary-btn full-w">验证并登录</button>
+          <p class="muted tiny-hint">未注册邮箱会自动创建账号；也可直接点击邮件里的登录链接。</p>
+        </form>
+
+        <!-- Forgot Password View -->
+        <form id="form-auth-forgot" class="auth-form hidden">
+          <p class="muted small-text" style="margin:0 0 10px">输入注册邮箱，我们会发送一封密码重置邮件。</p>
+          <div class="field-group">
+            <label for="forgot-email">邮箱地址</label>
+            <input id="forgot-email" type="email" autocomplete="email" placeholder="name@example.com" required />
+          </div>
+          <button type="submit" id="btn-forgot-submit" class="primary-btn full-w">发送重置邮件</button>
+          <button type="button" id="btn-back-login" class="secondary-btn full-w" style="margin-top:8px">返回密码登录</button>
+        </form>
+
+        <!-- Set New Password View (triggered from reset email callback) -->
+        <form id="form-auth-recovery" class="auth-form hidden">
+          <p class="muted small-text" style="margin:0 0 10px">邮箱验证成功！请设置新的登录密码：</p>
+          <div class="field-group">
+            <label for="recovery-password">新密码</label>
+            <input id="recovery-password" type="password" autocomplete="new-password" minlength="6" placeholder="请输入至少 6 位新密码" required />
+          </div>
+          <button type="submit" id="btn-recovery-submit" class="primary-btn full-w">保存新密码</button>
+        </form>
+
+        <div id="auth-feedback" class="auth-feedback hidden"></div>
+      </div>
+    </div>
+
+    <!-- Player Profile & Match History Modal -->
+    <div id="profile-modal" class="modal-backdrop hidden">
+      <div class="glass-panel profile-panel">
+        <div class="panel-header">
+          <h3>我的账号与战绩</h3>
+          <button id="btn-profile-close" class="icon-btn small">✕</button>
+        </div>
+
+        <div class="profile-summary">
+          <div id="profile-avatar" class="account-avatar large">球</div>
+          <div class="profile-meta">
+            <strong id="profile-email-text">user@example.com</strong>
+            <span class="muted small-text">云端战绩实时同步</span>
+          </div>
+        </div>
+
+        <div class="profile-nick-row">
+          <input id="profile-nick-input" type="text" maxlength="14" placeholder="修改昵称" />
+          <button id="btn-profile-save-nick" class="primary-btn small">保存昵称</button>
+        </div>
+
+        <div class="profile-stats-grid">
+          <div class="stat-box"><span class="muted">总场次</span><strong id="stat-total">0</strong></div>
+          <div class="stat-box"><span class="muted">胜场</span><strong id="stat-wins" style="color:#22d39c">0</strong></div>
+          <div class="stat-box"><span class="muted">负场</span><strong id="stat-losses" style="color:#ff7c87">0</strong></div>
+          <div class="stat-box"><span class="muted">胜率</span><strong id="stat-rate">0%</strong></div>
+        </div>
+
+        <div class="history-section">
+          <div class="history-title">最近对战记录</div>
+          <div id="profile-match-list" class="match-list">
+            <div class="muted small-text">暂无对战记录，快去开一局吧！</div>
+          </div>
+        </div>
+
+        <div class="panel-actions">
+          <button id="btn-profile-logout" class="secondary-btn danger-outline">退出登录</button>
+          <button id="btn-profile-done" class="primary-btn">返回</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

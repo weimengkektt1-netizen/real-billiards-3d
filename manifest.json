@@ -1,0 +1,10 @@
+{
+  "name": "RealPool 3D · 真实台球",
+  "short_name": "RealPool 3D",
+  "description": "绝对真实的3D物理线上台球游戏，支持单人练习与双人线上对战",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b1116",
+  "theme_color": "#0b1116"
+}
