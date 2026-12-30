@@ -1339,3 +1339,76 @@ input[type="password"]:focus {
   border-color: rgba(255, 79, 94, 0.45);
   color: #ff98a2;
 }
+
+/* ======================== CUE-VIEW CAMERA HEIGHT BAR ======================== */
+
+#cue-height-wrap {
+  top: calc(54px + var(--safe-t));
+  right: calc(10px + var(--safe-r));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(34, 211, 156, 0.32);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+  pointer-events: auto;
+}
+
+.cam-h-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.cam-h-val {
+  font-size: 11px;
+  font-weight: 800;
+  color: #8bf7d3;
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#cue-height-slider {
+  width: 88px;
+  height: 22px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  touch-action: pan-x;
+}
+
+.cam-step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.cam-step-btn:active {
+  transform: scale(0.9);
+  background: rgba(34, 211, 156, 0.25);
+}
+
+@media (max-width: 560px) {
+  #cue-height-slider {
+    width: 68px;
+  }
+  #cue-height-wrap {
+    gap: 4px;
+    padding: 4px 7px;
+  }
+}

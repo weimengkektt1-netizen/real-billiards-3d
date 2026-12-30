@@ -65,6 +65,15 @@
       <span>状态 <b id="tel-state">静止</b></span>
     </div>
 
+    <!-- Cue-View Camera Height Control (only visible in Cue-Stick View) -->
+    <div id="cue-height-wrap" class="hud hidden" title="调节球杆视角相机高度">
+      <button id="btn-cam-down" class="cam-step-btn" aria-label="降低视角">−</button>
+      <span class="cam-h-label">视高</span>
+      <input type="range" id="cue-height-slider" min="0" max="100" step="1" value="10" aria-label="球杆视角高度" />
+      <span id="cue-height-val" class="cam-h-val">低</span>
+      <button id="btn-cam-up" class="cam-step-btn" aria-label="抬高视角">+</button>
+    </div>
+
     <!-- Practice Tools (only visible in Practice Mode) -->
     <div id="practice-tools" class="hud hidden">
       <button id="btn-undo-shot" class="tool-chip" title="撤回上一杆">↺ 悔杆</button>

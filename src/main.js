@@ -112,6 +112,11 @@ class RealPoolApp {
       btnMenu: $('btn-menu'),
       btnCamera: $('btn-camera'),
       cameraLabel: $('camera-label'),
+      cueHeightWrap: $('cue-height-wrap'),
+      cueHeightSlider: $('cue-height-slider'),
+      cueHeightVal: $('cue-height-val'),
+      btnCamUp: $('btn-cam-up'),
+      btnCamDown: $('btn-cam-down'),
       btnFullscreen: $('btn-fullscreen'),
       iconFsEnter: $('icon-fs-enter'),
       iconFsExit: $('icon-fs-exit'),
@@ -257,11 +262,18 @@ class RealPoolApp {
     const unlockAudio = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
 
-    // 1. Canvas Aiming & Ball-in-Hand Dragging
+    // 1. Canvas Aiming, Cue-View Vertical Pitch & Ball-in-Hand Dragging
+    let dragMode = null; // 'aim' | 'height'
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
     canvas.addEventListener('pointerdown', (e) => {
       if (!this._canControlNow()) return;
       canvas.setPointerCapture(e.pointerId);
       draggingCanvas = true;
+      dragMode = null;
+      dragOriginX = e.clientX;
+      dragOriginY = e.clientY;
       lastClientX = e.clientX;
       lastClientY = e.clientY;
 
@@ -297,13 +309,30 @@ class RealPoolApp {
           this._emitOnlineAim();
         }
       } else {
-        // Cue-stick perspective: horizontal swipe turns aim smoothly
+        // Cue-stick perspective: horizontal swipe turns aim; intentional vertical swipe adjusts camera height!
         const dx = e.clientX - lastClientX;
+        const dy = e.clientY - lastClientY;
         lastClientX = e.clientX;
         lastClientY = e.clientY;
-        const speedScale = Math.abs(dx) > 12 ? 0.0052 : 0.0032;
-        this.aimAngle += dx * speedScale;
-        this._emitOnlineAim();
+
+        if (!dragMode) {
+          const totalX = Math.abs(e.clientX - dragOriginX);
+          const totalY = Math.abs(e.clientY - dragOriginY);
+          if (totalY > 14 && totalY > totalX * 1.65) {
+            dragMode = 'height';
+          } else if (totalX > 6) {
+            dragMode = 'aim';
+          }
+        }
+
+        if (dragMode === 'height') {
+          // Drag down or up smoothly changes camera elevation (drag down -> look from higher angle, natural orbit!)
+          this._setCueCameraHeight(this.scene.cueHeightFactor + dy * 0.0042);
+        } else {
+          const speedScale = Math.abs(dx) > 12 ? 0.0052 : 0.0032;
+          this.aimAngle += dx * speedScale;
+          this._emitOnlineAim();
+        }
       }
     });
 
@@ -472,6 +501,10 @@ class RealPoolApp {
       } else if (e.key === 'ArrowRight' && this._canControlNow()) {
         this.aimAngle += e.shiftKey ? 0.004 : 0.025;
         this._emitOnlineAim();
+      } else if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') && this.scene.cameraMode === 'cue') {
+        this._setCueCameraHeight(this.scene.cueHeightFactor + 0.1);
+      } else if ((e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') && this.scene.cameraMode === 'cue') {
+        this._setCueCameraHeight(this.scene.cueHeightFactor - 0.1);
       }
     });
   }
@@ -538,6 +571,15 @@ class RealPoolApp {
     });
 
     this.el.btnCamera.addEventListener('click', () => this._toggleCamera());
+    this.el.cueHeightSlider.addEventListener('input', () => {
+      this._setCueCameraHeight(Number(this.el.cueHeightSlider.value) / 100);
+    });
+    this.el.btnCamUp.addEventListener('click', () => {
+      this._setCueCameraHeight(this.scene.cueHeightFactor + 0.2);
+    });
+    this.el.btnCamDown.addEventListener('click', () => {
+      this._setCueCameraHeight(this.scene.cueHeightFactor - 0.2);
+    });
 
     // Spin modal
     this.el.spinBtn.addEventListener('click', () => {
@@ -732,7 +774,20 @@ class RealPoolApp {
   _toggleCamera() {
     const mode = this.scene.toggleCameraMode();
     this.el.cameraLabel.textContent = mode === 'cue' ? '球杆视角' : '俯视全桌';
-    this.showToast(mode === 'cue' ? '已切换：球杆视角' : '已切换：俯视全桌');
+    this._updateCueHeightVisibility();
+    this.showToast(mode === 'cue' ? '已切换：球杆视角（右上角或上下滑动可调高度）' : '已切换：俯视全桌');
+  }
+
+  _setCueCameraHeight(factor) {
+    const clamped = this.scene.setCueCameraHeight(factor);
+    const pct = Math.round(clamped * 100);
+    this.el.cueHeightSlider.value = String(pct);
+    this.el.cueHeightVal.textContent = pct <= 18 ? '低' : pct >= 78 ? '高' : `${pct}%`;
+  }
+
+  _updateCueHeightVisibility() {
+    const show = this.mode !== 'lobby' && this.scene.cameraMode === 'cue' && !this.ballInHand;
+    this.el.cueHeightWrap.classList.toggle('hidden', !show);
   }
 
   _saveNickname() {
@@ -762,6 +817,7 @@ class RealPoolApp {
     this.el.onlineChatBar.classList.add('hidden');
     this.el.telemetryBar.classList.add('hidden');
     this.el.bihBanner.classList.add('hidden');
+    this.el.cueHeightWrap.classList.add('hidden');
     this.el.lobbyOverlay.classList.remove('hidden');
     this.el.btnResumeGame.classList.toggle('hidden', !this.hasActiveGame);
   }
@@ -778,6 +834,8 @@ class RealPoolApp {
     this.el.playerBCard.classList.toggle('hidden', this.mode === 'practice');
     this.el.telemetryBar.classList.toggle('hidden', !this.showTelemetry);
     this._refreshSpinUI();
+    this._setCueCameraHeight(this.scene.cueHeightFactor);
+    this._updateCueHeightVisibility();
     this._updateMatchHUD();
     this._updateControlVisibility();
   }
@@ -1188,6 +1246,7 @@ class RealPoolApp {
     const showControls = this._canControlNow() && !this.ballInHand;
     this.el.powerWrap.classList.toggle('hidden', !showControls);
     this.el.rightWrap.classList.toggle('hidden', !showControls);
+    this._updateCueHeightVisibility();
   }
 
   _updateMatchHUD() {

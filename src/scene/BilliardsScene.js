@@ -45,6 +45,7 @@ export class BilliardsScene {
 
     // Camera state
     this.cameraMode = 'cue'; // 'cue' | 'top'
+    this.cueHeightFactor = 0.1; // [0..1] user-adjustable Cue-View camera height (0=low chin stance, 1=high overlook)
     this.isPortrait = false;
     this.camPos = new THREE.Vector3(-1.8, 0.65, 0);
     this.camTarget = new THREE.Vector3(0, 0.03, 0);
@@ -815,6 +816,11 @@ export class BilliardsScene {
     this.cameraMode = mode;
   }
 
+  setCueCameraHeight(factor) {
+    this.cueHeightFactor = Math.max(0, Math.min(1, factor));
+    return this.cueHeightFactor;
+  }
+
   toggleCameraMode() {
     this.cameraMode = this.cameraMode === 'cue' ? 'top' : 'cue';
     return this.cameraMode;
@@ -869,11 +875,15 @@ export class BilliardsScene {
       } else {
         this.desiredFov = this.isPortrait ? 48 : 40;
         const elevFactor = elevation / 60;
-        const distBack = (this.isPortrait ? 1.02 : 0.88) - elevFactor * 0.14;
-        const eyeHeight = 0.25 + elevFactor * 0.42;
+        const hFactor = this.cueHeightFactor;
+        // Raise camera smoothly from low chin-on-cue stance (~0.23m) up to high standing overlook (~1.22m)
+        const baseBack = (this.isPortrait ? 1.02 : 0.88) - elevFactor * 0.12;
+        const distBack = baseBack + hFactor * (this.isPortrait ? 0.56 : 0.46);
+        const eyeHeight = 0.22 + elevFactor * 0.36 + hFactor * 0.98;
+        const lookForward = 0.65 + hFactor * 0.22;
 
         this.desiredPos.set(cx - dirX * distBack, eyeHeight, cz - dirZ * distBack);
-        this.desiredTarget.set(cx + dirX * 0.65, 0.025, cz + dirZ * 0.65);
+        this.desiredTarget.set(cx + dirX * lookForward, 0.025, cz + dirZ * lookForward);
         this.desiredUp.set(0, 1, 0);
       }
     }
