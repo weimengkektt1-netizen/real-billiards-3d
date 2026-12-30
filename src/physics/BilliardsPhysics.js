@@ -313,6 +313,8 @@ export class BilliardsPhysics {
     this.soundQueue.push({
       type: miscue ? 'miscue' : 'cue',
       intensity: Math.min(1, v0 / PHYSICS.MAX_SHOT_SPEED),
+      pan: cue.x / TABLE.HALF_L,
+      spin: Math.hypot(a, b) / PHYSICS.MAX_TIP_OFFSET,
     });
 
     return {
@@ -523,10 +525,13 @@ export class BilliardsPhysics {
           b.vy = -0.35;
           b.vx *= 0.45;
           b.vz *= 0.45;
+          const pocketedInSame = balls.filter((other) => other.pocketed && other.pocketId === p.id).length;
           this.shotEvents.push({ type: 'pocket', ballId: b.id, pocketId: p.id });
           this.soundQueue.push({
             type: 'pocket',
             intensity: Math.min(1, 0.35 + Math.hypot(b.vx, b.vz) / 3.5),
+            pan: p.x / TABLE.HALF_L,
+            pocketedCount: pocketedInSame,
           });
           break;
         }
@@ -634,10 +639,11 @@ export class BilliardsPhysics {
           this.shotEvents.push({ type: 'cue-hit', ballId: otherId, speed: vn });
         }
 
-        if (vn > 0.04) {
+        if (vn > 0.03) {
           this.soundQueue.push({
             type: 'ball',
-            intensity: Math.min(1, vn / 5.5),
+            intensity: Math.min(1, vn / 5.2),
+            pan: ((a.x + b.x) * 0.5) / TABLE.HALF_L,
           });
         }
       }
@@ -744,10 +750,11 @@ export class BilliardsPhysics {
           this.shotEvents.push({ type: 'cushion', ballId: b.id, speed: approachSpeed });
         }
 
-        if (approachSpeed > 0.08) {
+        if (approachSpeed > 0.07) {
           this.soundQueue.push({
             type: 'cushion',
-            intensity: Math.min(1, approachSpeed / 5.0),
+            intensity: Math.min(1, approachSpeed / 4.8),
+            pan: b.x / TABLE.HALF_L,
           });
         }
       }

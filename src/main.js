@@ -117,6 +117,9 @@ class RealPoolApp {
       cueHeightVal: $('cue-height-val'),
       btnCamUp: $('btn-cam-up'),
       btnCamDown: $('btn-cam-down'),
+      btnSound: $('btn-sound'),
+      iconSoundOn: $('icon-sound-on'),
+      iconSoundOff: $('icon-sound-off'),
       btnFullscreen: $('btn-fullscreen'),
       iconFsEnter: $('icon-fs-enter'),
       iconFsExit: $('icon-fs-exit'),
@@ -579,6 +582,13 @@ class RealPoolApp {
     });
     this.el.btnCamDown.addEventListener('click', () => {
       this._setCueCameraHeight(this.scene.cueHeightFactor - 0.2);
+    });
+    this.el.btnSound.addEventListener('click', () => {
+      this.audio.unlock();
+      const on = this.audio.toggle();
+      this.el.iconSoundOn.classList.toggle('hidden', !on);
+      this.el.iconSoundOff.classList.toggle('hidden', on);
+      this.showToast(on ? '音效已开启' : '音效已静音');
     });
 
     // Spin modal
