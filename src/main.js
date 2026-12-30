@@ -1,40 +1,65 @@
 import './styles.css';
 import { BilliardsPhysics } from './physics/BilliardsPhysics.js';
-import { BALL_SPECS, PHYSICS, getDrillRack, getStandard8BallRack } from './physics/constants.js';
+import {
+  BALL_SPECS,
+  PHYSICS,
+  getDrillRack,
+  getStandard8BallRack,
+  getStandard9BallRack,
+} from './physics/constants.js';
 import { BilliardsScene } from './scene/BilliardsScene.js';
 import { AudioEngine } from './scene/AudioEngine.js';
 import { Rules8Ball } from './game/Rules8Ball.js';
+import { Rules9Ball } from './game/Rules9Ball.js';
 import { PoolAI } from './game/PoolAI.js';
 import { OnlineClient } from './net/OnlineClient.js';
 import { AuthManager } from './auth/AuthManager.js';
 
-/**
- * RealPool 3D — Main Game Controller
- * Connects 3D Rigid-Body Physics, Three.js Dual-View Scene, Mobile Touch Controls,
- * Fullscreen API, Single-Player Practice / AI, and Real-Time Online Multiplayer.
- */
+function haptic(ms) {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // Ignore unsupported devices
+  }
+}
 
+/**
+ * RealPool 3D — AAA Main Game Controller
+ * Connects 480Hz 3D Rigid-Body Physics, Pool Hall 3D Scene + VFX, Physical-Modeling Audio,
+ * 8-Ball & 9-Ball Rules, 3-Tier Smart AI, Mobile Touch Controls + Haptics, Slow-Mo Replay,
+ * Chalk Durability Ritual, Supabase Email Auth & Cloud Stats, and Hybrid WS / WebRTC P2P Multiplayer.
+ */
 class RealPoolApp {
   constructor() {
     this.physics = new BilliardsPhysics();
     this.scene = new BilliardsScene(document.getElementById('canvas-container'));
     this.audio = new AudioEngine();
     this.rules = new Rules8Ball();
-    this.ai = new PoolAI();
+    this.ai = new PoolAI('medium');
 
-    // Game Mode: 'lobby' | 'practice' | 'ai' | 'online'
-    this.mode = 'lobby';
+    // Mode & Ruleset
+    this.mode = 'lobby'; // 'lobby' | 'practice' | 'ai' | 'online'
+    this.gameType = '8ball'; // '8ball' | '9ball'
+    this.aiDifficulty = 'medium'; // 'easy' | 'medium' | 'pro'
     this.hasActiveGame = false;
     this.currentDrill = 'full8';
 
-    // Aim & Shot Parameters
-    this.aimAngle = 0; // radians in XZ plane
-    this.power = 0;    // [0..1]
-    this.tipX = 0;     // [-0.62..+0.62]
-    this.tipY = 0;     // [-0.62..+0.62]
-    this.elevation = 0;// [0..60] degrees
+    // Aim, Spin, Chalk & Replay State
+    this.aimAngle = 0;
+    this.power = 0;
+    this.tipX = 0;
+    this.tipY = 0;
+    this.elevation = 0;
+    this.chalkLevel = 1.0; // [0..1]
+    this.streakCount = 0;
 
-    // Visual & Practice state
+    // Replay State
+    this.lastShotRecord = null; // { preSnap, postSnap, shotPayload }
+    this.isReplaying = false;
+
+    // Visual & Practice State
     this.guideMode = 'short'; // 'off' | 'short' | 'full'
     this.showTelemetry = false;
     this.undoStack = [];
@@ -44,7 +69,7 @@ class RealPoolApp {
     this.wasMoving = false;
     this.pendingAI = false;
 
-    // Online state
+    // Online State
     this.localName = localStorage.getItem('realpool_name') || `球手${Math.floor(100 + Math.random() * 899)}`;
     this.playerNames = [this.localName, '对手'];
     this.localPlayerIdx = 0;
@@ -64,18 +89,15 @@ class RealPoolApp {
       onPasswordRecovery: () => this._openAuthModal('recovery'),
     });
 
-    // Cached DOM
     this._bindDom();
     this._bindTouchControls();
     this._bindMenuControls();
+    this._bindCustomizeControls();
     this._bindAuthControls();
     this._bindFullscreen();
     this.auth.init();
-
-    // Check invite link ?room=XXXXXX
     this._checkUrlRoomInvite();
 
-    // Initial background render
     this.scene.syncBallMeshes(this.physics.balls);
     this.lastTime = performance.now();
     this._loop(this.lastTime);
@@ -90,6 +112,8 @@ class RealPoolApp {
       telSpin: $('tel-spin'),
       telElev: $('tel-elev'),
       telState: $('tel-state'),
+      calloutBanner: $('callout-banner'),
+      replayBanner: $('replay-banner'),
       practiceTools: $('practice-tools'),
       onlineChatBar: $('online-chat-bar'),
       powerWrap: $('power-control-wrap'),
@@ -101,6 +125,8 @@ class RealPoolApp {
       rightWrap: $('right-controls-wrap'),
       fineAimWheel: $('fine-aim-wheel'),
       fineAimTicks: $('fine-aim-ticks'),
+      btnAimMicroLeft: $('btn-aim-micro-left'),
+      btnAimMicroRight: $('btn-aim-micro-right'),
       spinBtn: $('btn-spin-open'),
       spinDotPreview: $('spin-dot-preview'),
       spinBtnLabel: $('spin-btn-label'),
@@ -108,10 +134,11 @@ class RealPoolApp {
       bihText: $('bih-text'),
       bihConfirm: $('btn-bih-confirm'),
 
-      // Top HUD items
+      // Top HUD
       btnMenu: $('btn-menu'),
       btnCamera: $('btn-camera'),
       cameraLabel: $('camera-label'),
+      btnCustomizeHud: $('btn-customize-hud'),
       cueHeightWrap: $('cue-height-wrap'),
       cueHeightSlider: $('cue-height-slider'),
       cueHeightVal: $('cue-height-val'),
@@ -136,8 +163,12 @@ class RealPoolApp {
       playerBGroup: $('player-b-group'),
       playerBBalls: $('player-b-balls'),
 
-      // Practice tool buttons
+      // Practice & Match Bottom Tools
       btnUndoShot: $('btn-undo-shot'),
+      btnReplayShot: $('btn-replay-shot'),
+      btnReplayAi: $('btn-replay-ai'),
+      btnChalkPractice: $('btn-chalk-practice'),
+      btnChalkMatch: $('btn-chalk-match'),
       btnPlaceCue: $('btn-place-cue'),
       btnGuideMode: $('btn-guide-mode'),
       btnDrillMenu: $('btn-drill-menu'),
@@ -159,9 +190,21 @@ class RealPoolApp {
       drillModal: $('drill-modal'),
       btnDrillClose: $('btn-drill-close'),
 
+      // Customize Modal
+      customizeModal: $('customize-modal'),
+      btnOpenCustomize: $('btn-open-customize'),
+      btnCustomizeClose: $('btn-customize-close'),
+      btnCustomizeDone: $('btn-customize-done'),
+      clothThemeGrid: $('cloth-theme-grid'),
+      cueStyleGrid: $('cue-style-grid'),
+
       // Lobby & Overlays
       lobbyOverlay: $('lobby-overlay'),
       inputNickname: $('input-nickname'),
+      segRuleset: $('seg-ruleset'),
+      segAiDiff: $('seg-ai-diff'),
+      aiModeSub: $('ai-mode-sub'),
+      onlineRuleTag: $('online-rule-tag'),
       btnModePractice: $('btn-mode-practice'),
       btnModeAI: $('btn-mode-ai'),
       btnOnlineCreate: $('btn-online-create'),
@@ -180,6 +223,12 @@ class RealPoolApp {
       btnWaitingCancel: $('btn-waiting-cancel'),
 
       gameoverOverlay: $('gameover-overlay'),
+      gameoverIcon: $('gameover-icon'),
+      gameoverTitle: $('gameover-title'),
+      gameoverReason: $('gameover-reason'),
+      btnRematch: $('btn-rematch'),
+      btnGameoverMenu: $('btn-gameover-menu'),
+
       // Auth & Profile DOM
       accountGuestView: $('account-guest-view'),
       accountUserView: $('account-user-view'),
@@ -233,11 +282,6 @@ class RealPoolApp {
       statLosses: $('stat-losses'),
       statRate: $('stat-rate'),
       profileMatchList: $('profile-match-list'),
-      gameoverIcon: $('gameover-icon'),
-      gameoverTitle: $('gameover-title'),
-      gameoverReason: $('gameover-reason'),
-      btnRematch: $('btn-rematch'),
-      btnGameoverMenu: $('btn-gameover-menu'),
 
       toast: $('toast-banner'),
     };
@@ -246,7 +290,7 @@ class RealPoolApp {
   }
 
   _canControlNow() {
-    if (this.physics.isMoving || this.scene.strikeAnim.active) return false;
+    if (this.isReplaying || this.physics.isMoving || this.scene.strikeAnim.active) return false;
     if (this.mode === 'practice') return true;
     if (this.mode === 'ai') return this.rules.winner === null && this.rules.turn === 0;
     if (this.mode === 'online') return this.rules.winner === null && this.rules.turn === this.localPlayerIdx;
@@ -258,22 +302,22 @@ class RealPoolApp {
   _bindTouchControls() {
     const canvas = this.scene.renderer.domElement;
     let draggingCanvas = false;
+    let dragMovedDist = 0;
     let lastClientX = 0;
     let lastClientY = 0;
     let lastTablePt = null;
+    let dragMode = null;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
 
     const unlockAudio = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
-
-    // 1. Canvas Aiming, Cue-View Vertical Pitch & Ball-in-Hand Dragging
-    let dragMode = null; // 'aim' | 'height'
-    let dragOriginX = 0;
-    let dragOriginY = 0;
 
     canvas.addEventListener('pointerdown', (e) => {
       if (!this._canControlNow()) return;
       canvas.setPointerCapture(e.pointerId);
       draggingCanvas = true;
+      dragMovedDist = 0;
       dragMode = null;
       dragOriginX = e.clientX;
       dragOriginY = e.clientY;
@@ -291,6 +335,10 @@ class RealPoolApp {
     canvas.addEventListener('pointermove', (e) => {
       if (!draggingCanvas || !this._canControlNow()) return;
 
+      const dx = e.clientX - lastClientX;
+      const dy = e.clientY - lastClientY;
+      dragMovedDist += Math.hypot(dx, dy);
+
       if (this.ballInHand) {
         const pt = this.scene.screenToTablePoint(e.clientX, e.clientY);
         if (pt) this._moveCueBallInHand(pt.x, pt.z);
@@ -298,7 +346,6 @@ class RealPoolApp {
       }
 
       if (this.scene.cameraMode === 'top') {
-        // Circular angular drag around cue ball (works identically in Portrait & Landscape!)
         const pt = this.scene.screenToTablePoint(e.clientX, e.clientY);
         const cue = this.physics.getCueBall();
         if (pt && lastTablePt && cue && !cue.pocketed) {
@@ -312,9 +359,6 @@ class RealPoolApp {
           this._emitOnlineAim();
         }
       } else {
-        // Cue-stick perspective: horizontal swipe turns aim; intentional vertical swipe adjusts camera height!
-        const dx = e.clientX - lastClientX;
-        const dy = e.clientY - lastClientY;
         lastClientX = e.clientX;
         lastClientY = e.clientY;
 
@@ -329,24 +373,48 @@ class RealPoolApp {
         }
 
         if (dragMode === 'height') {
-          // Drag down or up smoothly changes camera elevation (drag down -> look from higher angle, natural orbit!)
           this._setCueCameraHeight(this.scene.cueHeightFactor + dy * 0.0042);
         } else {
-          const speedScale = Math.abs(dx) > 12 ? 0.0052 : 0.0032;
+          // Velocity-sensitive precision aiming (slow drag = fine precision!)
+          const speedScale = Math.abs(dx) > 12 ? 0.0052 : Math.abs(dx) < 3 ? 0.0020 : 0.0032;
           this.aimAngle += dx * speedScale;
           this._emitOnlineAim();
         }
       }
     });
 
-    const endCanvasDrag = () => {
+    const endCanvasDrag = (e) => {
+      if (draggingCanvas && dragMovedDist < 9 && !this.ballInHand && this.scene.cameraMode === 'top' && this._canControlNow()) {
+        // Quick tap on an object ball in Top-Down View snaps aim straight to that ball!
+        const pt = this.scene.screenToTablePoint(e.clientX, e.clientY);
+        const cue = this.physics.getCueBall();
+        if (pt && cue && !cue.pocketed) {
+          let tappedBall = null;
+          let bestD = PHYSICS.R * 3.4;
+          for (const b of this.physics.balls) {
+            if (b.id === 0 || b.pocketed) continue;
+            const d = Math.hypot(b.x - pt.x, b.z - pt.z);
+            if (d < bestD) {
+              bestD = d;
+              tappedBall = b;
+            }
+          }
+          if (tappedBall) {
+            this.aimAngle = Math.atan2(tappedBall.z - cue.z, tappedBall.x - cue.x);
+            this._emitOnlineAim();
+            haptic(5);
+          }
+        }
+      }
       draggingCanvas = false;
       lastTablePt = null;
     };
     canvas.addEventListener('pointerup', endCanvasDrag);
-    canvas.addEventListener('pointercancel', endCanvasDrag);
+    canvas.addEventListener('pointercancel', () => {
+      draggingCanvas = false;
+      lastTablePt = null;
+    });
 
-    // Desktop mouse wheel for fine aiming
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -358,7 +426,7 @@ class RealPoolApp {
       { passive: false }
     );
 
-    // 2. Fine-Tune Aim Wheel (Right Edge)
+    // 2. Fine-Tune Aim Wheel + Micro Step Buttons (Right Edge)
     let fineDragging = false;
     let fineLastY = 0;
     let tickOffset = 0;
@@ -375,21 +443,29 @@ class RealPoolApp {
       if (!fineDragging || !this._canControlNow()) return;
       const dy = e.clientY - fineLastY;
       fineLastY = e.clientY;
-      this.aimAngle += dy * 0.0011; // Ultra-fine ~0.06 deg per pixel
+      this.aimAngle += dy * 0.00105;
       tickOffset = (tickOffset + dy) % 24;
       this.el.fineAimTicks.style.backgroundPosition = `center ${tickOffset}px`;
       this._emitOnlineAim();
     });
 
-    const endFine = () => {
-      fineDragging = false;
-    };
+    const endFine = () => { fineDragging = false; };
     this.el.fineAimWheel.addEventListener('pointerup', endFine);
     this.el.fineAimWheel.addEventListener('pointercancel', endFine);
 
-    // 3. Left Power Cue Pull-Back Track
+    const microStep = (dir) => {
+      if (!this._canControlNow() || this.ballInHand) return;
+      this.aimAngle += dir * 0.0021; // ~0.12 degree precision nudge!
+      haptic(4);
+      this._emitOnlineAim();
+    };
+    this.el.btnAimMicroLeft.addEventListener('click', () => microStep(-1));
+    this.el.btnAimMicroRight.addEventListener('click', () => microStep(1));
+
+    // 3. Left Power Cue Pull-Back Track (with Haptic & Acoustic Tension Ticks!)
     let powerDragging = false;
     let powerStartY = 0;
+    let lastPowerTier = 0;
 
     const updatePowerVisual = (p) => {
       this.power = Math.max(0, Math.min(1, p));
@@ -410,6 +486,17 @@ class RealPoolApp {
         ? '取消'
         : `${pct}% · ${vEst.toFixed(1)}m/s`;
       this.el.powerCancelZone.classList.toggle('cancelling', powerDragging && this.power < 0.04);
+
+      if (powerDragging) {
+        const tier = Math.floor(pct / 25);
+        if (tier !== lastPowerTier && tier > 0) {
+          lastPowerTier = tier;
+          haptic(tier === 4 ? 12 : 5);
+          this.audio.play({ type: 'tick', intensity: tier * 0.25 });
+        } else if (tier === 0) {
+          lastPowerTier = 0;
+        }
+      }
     };
 
     this.el.powerTrack.addEventListener('pointerdown', (e) => {
@@ -417,6 +504,7 @@ class RealPoolApp {
       e.stopPropagation();
       this.el.powerTrack.setPointerCapture(e.pointerId);
       powerDragging = true;
+      lastPowerTier = 0;
       powerStartY = e.clientY;
       updatePowerVisual(0);
     });
@@ -425,8 +513,7 @@ class RealPoolApp {
       if (!powerDragging || !this._canControlNow()) return;
       const dy = e.clientY - powerStartY;
       const maxDrag = Math.max(120, (this.el.powerTrack.clientHeight || 220) * 0.82);
-      const p = Math.max(0, Math.min(1, dy / maxDrag));
-      updatePowerVisual(p);
+      updatePowerVisual(Math.max(0, Math.min(1, dy / maxDrag)));
       this._emitOnlineAim();
     });
 
@@ -436,6 +523,7 @@ class RealPoolApp {
       const shotPower = this.power;
       updatePowerVisual(0);
       if (shotPower >= 0.04 && this._canControlNow() && !this.ballInHand) {
+        haptic(14);
         this._executeLocalShot(shotPower);
       } else {
         this._emitOnlineAim();
@@ -454,7 +542,6 @@ class RealPoolApp {
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       const maxR = rect.width * 0.5;
-      // Normalized [-1..1] where +x is right English, +y is top spin (up on screen = -dy)
       let nx = (e.clientX - cx) / maxR;
       let ny = -(e.clientY - cy) / maxR;
       const mag = Math.hypot(nx, ny);
@@ -479,9 +566,7 @@ class RealPoolApp {
       if (!spinDragging) return;
       setSpinFromPointer(e);
     });
-    const endSpinDrag = () => {
-      spinDragging = false;
-    };
+    const endSpinDrag = () => { spinDragging = false; };
     this.el.spinPad.addEventListener('pointerup', endSpinDrag);
     this.el.spinPad.addEventListener('pointercancel', endSpinDrag);
 
@@ -498,11 +583,13 @@ class RealPoolApp {
         this._toggleCamera();
       } else if (e.key === 'f' || e.key === 'F') {
         this._toggleFullscreen();
+      } else if (e.key === 'c' || e.key === 'C') {
+        if (this.mode !== 'lobby') this._applyChalk();
       } else if (e.key === 'ArrowLeft' && this._canControlNow()) {
-        this.aimAngle -= e.shiftKey ? 0.004 : 0.025;
+        this.aimAngle -= e.shiftKey ? 0.003 : 0.022;
         this._emitOnlineAim();
       } else if (e.key === 'ArrowRight' && this._canControlNow()) {
-        this.aimAngle += e.shiftKey ? 0.004 : 0.025;
+        this.aimAngle += e.shiftKey ? 0.003 : 0.022;
         this._emitOnlineAim();
       } else if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') && this.scene.cameraMode === 'cue') {
         this._setCueCameraHeight(this.scene.cueHeightFactor + 0.1);
@@ -521,15 +608,46 @@ class RealPoolApp {
       }
     });
 
-    // Mode launchers
-    this.el.btnModePractice.addEventListener('click', () => this.startPractice('full8'));
+    // 8-Ball / 9-Ball ruleset segmented switch
+    const refreshLobbyLabels = () => {
+      const ruleName = this.gameType === '9ball' ? '9 球' : '8 球';
+      const diffName = { easy: '新手 AI', medium: '俱乐部 AI', pro: '职业大师 AI' }[this.aiDifficulty];
+      this.el.aiModeSub.textContent = `${ruleName} vs ${diffName}`;
+      this.el.onlineRuleTag.textContent = `${ruleName}对战`;
+    };
+
+    this.el.segRuleset.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.gameType = btn.getAttribute('data-rule') === '9ball' ? '9ball' : '8ball';
+        this.el.segRuleset.querySelectorAll('.seg-btn').forEach((b) =>
+          b.classList.toggle('active', b === btn)
+        );
+        refreshLobbyLabels();
+      });
+    });
+
+    this.el.segAiDiff.querySelectorAll('.diff-pill').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.aiDifficulty = btn.getAttribute('data-diff') || 'medium';
+        this.ai.setDifficulty(this.aiDifficulty);
+        this.el.segAiDiff.querySelectorAll('.diff-pill').forEach((b) =>
+          b.classList.toggle('active', b === btn)
+        );
+        refreshLobbyLabels();
+      });
+    });
+
+    this.el.btnModePractice.addEventListener('click', () =>
+      this.startPractice(this.gameType === '9ball' ? 'full9' : 'full8')
+    );
     this.el.btnModeAI.addEventListener('click', () => this.startAIMatch());
 
     this.el.btnOnlineCreate.addEventListener('click', async () => {
       this._saveNickname();
       this.el.onlineStatusText.textContent = '正在创建联机房间...';
       try {
-        await this.online.createRoom(this.localName);
+        await this.online.createRoom(this.localName, this.gameType);
         this.el.onlineStatusText.textContent = '';
       } catch (err) {
         this.el.onlineStatusText.textContent = err.message;
@@ -540,7 +658,7 @@ class RealPoolApp {
       this._saveNickname();
       this.el.onlineStatusText.textContent = '正在匹配在线对手...';
       try {
-        await this.online.quickMatch(this.localName);
+        await this.online.quickMatch(this.localName, this.gameType);
         this.el.onlineStatusText.textContent = '';
       } catch (err) {
         this.el.onlineStatusText.textContent = err.message;
@@ -567,7 +685,6 @@ class RealPoolApp {
       this.el.lobbyOverlay.classList.add('hidden');
     });
 
-    // HUD buttons
     this.el.btnMenu.addEventListener('click', () => {
       this.el.btnResumeGame.classList.toggle('hidden', !this.hasActiveGame);
       this.el.lobbyOverlay.classList.remove('hidden');
@@ -590,6 +707,15 @@ class RealPoolApp {
       this.el.iconSoundOff.classList.toggle('hidden', on);
       this.showToast(on ? '音效已开启' : '音效已静音');
     });
+
+    // Chalk ritual buttons
+    this.el.btnChalkPractice.addEventListener('click', () => this._applyChalk());
+    this.el.btnChalkMatch.addEventListener('click', () => this._applyChalk());
+
+    // Slow-Mo Replay buttons
+    this.el.btnReplayShot.addEventListener('click', () => this._startSlowMoReplay());
+    this.el.btnReplayAi.addEventListener('click', () => this._startSlowMoReplay());
+    this.el.replayBanner.addEventListener('click', () => this._finishReplay());
 
     // Spin modal
     this.el.spinBtn.addEventListener('click', () => {
@@ -627,7 +753,7 @@ class RealPoolApp {
 
     // Practice Tools
     this.el.btnUndoShot.addEventListener('click', () => {
-      if (this.mode !== 'practice' || this.physics.isMoving) return;
+      if (this.mode !== 'practice' || this.physics.isMoving || this.isReplaying) return;
       const prev = this.undoStack.pop();
       if (!prev) {
         this.showToast('没有可悔杆的记录');
@@ -644,7 +770,7 @@ class RealPoolApp {
     });
 
     this.el.btnPlaceCue.addEventListener('click', () => {
-      if (this.mode !== 'practice' || this.physics.isMoving) return;
+      if (this.mode !== 'practice' || this.physics.isMoving || this.isReplaying) return;
       const cue = this.physics.getCueBall();
       if (cue && cue.pocketed) this.physics.respawnCueBall(false);
       this.ballInHand = !this.ballInHand;
@@ -702,7 +828,6 @@ class RealPoolApp {
       this.el.waitingOverlay.classList.add('hidden');
     });
 
-    // Online Quick Chat
     document.querySelectorAll('.chat-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         const text = btn.getAttribute('data-msg');
@@ -711,7 +836,6 @@ class RealPoolApp {
       });
     });
 
-    // Game Over Overlay
     this.el.btnRematch.addEventListener('click', () => {
       if (this.mode === 'ai') {
         this.el.gameoverOverlay.classList.add('hidden');
@@ -731,6 +855,42 @@ class RealPoolApp {
     });
   }
 
+  _bindCustomizeControls() {
+    const syncActive = () => {
+      this.el.clothThemeGrid.querySelectorAll('.theme-card').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-cloth') === this.scene.clothThemeId);
+      });
+      this.el.cueStyleGrid.querySelectorAll('.cue-card').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-cue') === this.scene.cueStyleId);
+      });
+    };
+
+    const openModal = () => {
+      syncActive();
+      this.el.customizeModal.classList.remove('hidden');
+    };
+    const closeModal = () => this.el.customizeModal.classList.add('hidden');
+
+    this.el.btnOpenCustomize.addEventListener('click', openModal);
+    this.el.btnCustomizeHud.addEventListener('click', openModal);
+    this.el.btnCustomizeClose.addEventListener('click', closeModal);
+    this.el.btnCustomizeDone.addEventListener('click', closeModal);
+
+    this.el.clothThemeGrid.querySelectorAll('.theme-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.scene.setClothTheme(btn.getAttribute('data-cloth'));
+        syncActive();
+      });
+    });
+
+    this.el.cueStyleGrid.querySelectorAll('.cue-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.scene.setCueStyle(btn.getAttribute('data-cue'));
+        syncActive();
+      });
+    });
+  }
+
   _bindFullscreen() {
     const syncFsIcons = () => {
       const isFs = !!(
@@ -740,7 +900,7 @@ class RealPoolApp {
       );
       this.el.iconFsEnter.classList.toggle('hidden', isFs);
       this.el.iconFsExit.classList.toggle('hidden', !isFs);
-      this.el.btnLobbyFullscreen.textContent = isFs ? '⛶ 退出网页全屏' : '⛶ 进入网页全屏';
+      this.el.btnLobbyFullscreen.textContent = isFs ? '⛶ 退出全屏' : '⛶ 网页全屏';
       setTimeout(() => this.scene.resize(), 120);
     };
 
@@ -765,7 +925,6 @@ class RealPoolApp {
           this.showToast('iOS Safari 请点底部「分享」→「添加到主屏幕」开启真全屏');
           return;
         }
-        // Gently prefer landscape on mobile when entering fullscreen if supported
         if (screen.orientation?.lock) {
           screen.orientation.lock('landscape').catch(() => {});
         }
@@ -785,7 +944,7 @@ class RealPoolApp {
     const mode = this.scene.toggleCameraMode();
     this.el.cameraLabel.textContent = mode === 'cue' ? '球杆视角' : '俯视全桌';
     this._updateCueHeightVisibility();
-    this.showToast(mode === 'cue' ? '已切换：球杆视角（右上角或上下滑动可调高度）' : '已切换：俯视全桌');
+    this.showToast(mode === 'cue' ? '已切换：球杆视角（右上角或上下滑可调高度）' : '已切换：俯视全桌（轻点球可直接锁瞄）');
   }
 
   _setCueCameraHeight(factor) {
@@ -798,6 +957,51 @@ class RealPoolApp {
   _updateCueHeightVisibility() {
     const show = this.mode !== 'lobby' && this.scene.cameraMode === 'cue' && !this.ballInHand;
     this.el.cueHeightWrap.classList.toggle('hidden', !show);
+  }
+
+  _applyChalk() {
+    this.audio.unlock();
+    this.chalkLevel = 1.0;
+    this.audio.play({ type: 'chalk' });
+    haptic([8, 45, 8]);
+    this._refreshChalkUI();
+    this.showToast('皮头已均匀擦满 Master 巧克粉 (100%)');
+  }
+
+  _refreshChalkUI() {
+    const pct = Math.round(this.chalkLevel * 100);
+    const text = `🟦 巧克 ${pct}%`;
+    const isLow = pct < 45;
+    for (const btn of [this.el.btnChalkPractice, this.el.btnChalkMatch]) {
+      btn.textContent = text;
+      btn.classList.toggle('low', isLow);
+    }
+  }
+
+  _startSlowMoReplay() {
+    if (!this.lastShotRecord || this.physics.isMoving || this.isReplaying) {
+      this.showToast('还没有可回放的击球记录');
+      return;
+    }
+    this.isReplaying = true;
+    this.el.replayBanner.classList.remove('hidden');
+    this.physics.loadSnapshot(this.lastShotRecord.preSnap);
+    this.aimAngle = this.lastShotRecord.shotPayload.angle;
+    this.scene.triggerStrikeAnimation(this.lastShotRecord.shotPayload.power);
+    this.physics.strikeCueBall(this.lastShotRecord.shotPayload);
+    this._updateControlVisibility();
+  }
+
+  _finishReplay() {
+    if (!this.isReplaying) return;
+    this.isReplaying = false;
+    this.el.replayBanner.classList.add('hidden');
+    if (this.lastShotRecord?.postSnap) {
+      this.physics.loadSnapshot(this.lastShotRecord.postSnap);
+    }
+    this.physics.isMoving = false;
+    this.wasMoving = false;
+    this._updateControlVisibility();
   }
 
   _saveNickname() {
@@ -820,6 +1024,7 @@ class RealPoolApp {
   /* ======================== GAME MODE LIFECYCLE ======================== */
 
   _showLobby() {
+    this._finishReplay();
     this.el.hudTop.classList.add('hidden');
     this.el.powerWrap.classList.add('hidden');
     this.el.rightWrap.classList.add('hidden');
@@ -839,11 +1044,16 @@ class RealPoolApp {
     this.el.gameoverOverlay.classList.add('hidden');
     this.el.hudTop.classList.remove('hidden');
     this.el.practiceTools.classList.toggle('hidden', this.mode !== 'practice');
-    this.el.onlineChatBar.classList.toggle('hidden', this.mode !== 'online');
+    this.el.onlineChatBar.classList.toggle('hidden', this.mode === 'practice');
+    this.el.btnReplayAi.classList.toggle('hidden', this.mode !== 'ai');
+    this.el.onlineChatBar.querySelectorAll('.online-only').forEach((el) => {
+      el.classList.toggle('hidden', this.mode !== 'online');
+    });
     this.el.roomCodePill.classList.toggle('hidden', this.mode !== 'online');
     this.el.playerBCard.classList.toggle('hidden', this.mode === 'practice');
     this.el.telemetryBar.classList.toggle('hidden', !this.showTelemetry);
     this._refreshSpinUI();
+    this._refreshChalkUI();
     this._setCueCameraHeight(this.scene.cueHeightFactor);
     this._updateCueHeightVisibility();
     this._updateMatchHUD();
@@ -856,6 +1066,9 @@ class RealPoolApp {
     this.mode = 'practice';
     this.currentDrill = drill;
     this.undoStack = [];
+    this.lastShotRecord = null;
+    this.streakCount = 0;
+    this.chalkLevel = 1.0;
     this.ballInHand = false;
     this.pendingAI = false;
 
@@ -868,8 +1081,17 @@ class RealPoolApp {
 
     this.playerNames = [this.localName, ''];
     this._enterGameUI();
-    this.el.matchStatus.textContent = drill === 'masse' ? '弧线球练习 · 抬高杆尾+强加塞' : '单人自由练习';
-    this.showToast(drill === 'masse' ? '点击右侧「加塞」抬高扎杆角度，即可打出弧线绕球！' : '左右滑动瞄准，左侧下拉蓄力击球');
+    this.el.matchStatus.textContent =
+      drill === 'masse'
+        ? '弧线球练习 · 抬高杆尾+强加塞'
+        : drill === 'full9'
+        ? '9 球自由练习'
+        : '单人自由练习';
+    this.showToast(
+      drill === 'masse'
+        ? '打开右侧「加塞」抬高扎杆角，桌面会实时画出蓝色弧线轨迹！'
+        : '左右滑动瞄准，上下滑调视高，左侧下拉蓄力击球'
+    );
   }
 
   startAIMatch() {
@@ -877,43 +1099,59 @@ class RealPoolApp {
     this._saveNickname();
     this.mode = 'ai';
     this.localPlayerIdx = 0;
-    this.playerNames = [this.localName, '智能 AI'];
+    this.ai.setDifficulty(this.aiDifficulty);
+    const diffLabel = { easy: '新手 AI', medium: '俱乐部 AI', pro: '职业 AI' }[this.aiDifficulty];
+    this.playerNames = [this.localName, diffLabel];
     this.ballInHand = false;
     this.pendingAI = false;
+    this.lastShotRecord = null;
+    this.streakCount = 0;
+    this.chalkLevel = 1.0;
     this.guideMode = 'short';
 
-    this.physics.resetRack(getStandard8BallRack());
+    this.rules = this.gameType === '9ball' ? new Rules9Ball() : new Rules8Ball();
+    this.physics.resetRack(this.gameType === '9ball' ? getStandard9BallRack() : getStandard8BallRack());
     this.rules.reset(0);
     this.tipX = 0;
     this.tipY = 0;
     this.elevation = 0;
     this.el.elevSlider.value = '0';
-    this.aimAngle = 0;
+    this._autoAimAtNearestTarget();
 
     this._enterGameUI();
-    this.showToast('8球对战开始！你先开球');
+    this.showToast(`${this.gameType === '9ball' ? '美式 9 球' : '标准 8 球'}对战开始！你先开球`);
   }
 
   _startOnlineMatch(msg) {
     this.mode = 'online';
+    this.gameType = msg.gameType === '9ball' ? '9ball' : '8ball';
     this.localPlayerIdx = msg.playerIndex;
     this.playerNames = msg.players;
     this.ballInHand = false;
     this.remoteShotInFlight = false;
+    this.lastShotRecord = null;
+    this.streakCount = 0;
+    this.chalkLevel = 1.0;
     this.guideMode = 'short';
 
-    this.physics.resetRack(getStandard8BallRack());
+    this.rules = this.gameType === '9ball' ? new Rules9Ball() : new Rules8Ball();
+    this.physics.resetRack(this.gameType === '9ball' ? getStandard9BallRack() : getStandard8BallRack());
     this.rules.reset(msg.firstTurn);
     this.tipX = 0;
     this.tipY = 0;
     this.elevation = 0;
     this.el.elevSlider.value = '0';
-    this.aimAngle = 0;
+    this._autoAimAtNearestTarget();
 
     this.el.hudRoomCode.textContent = msg.roomCode;
     this._enterGameUI();
     const myTurn = this.rules.turn === this.localPlayerIdx;
-    this.showToast(myTurn ? '联机对战开始！由你先开球' : `联机对战开始！等待 ${this.playerNames[1 - this.localPlayerIdx]} 开球`);
+    const ruleTag = this.gameType === '9ball' ? '9 球' : '8 球';
+    this.showToast(
+      myTurn
+        ? `${ruleTag}联机开始！由你先开球`
+        : `${ruleTag}联机开始！等待 ${this.playerNames[1 - this.localPlayerIdx]} 开球`
+    );
   }
 
   /* ======================== SHOT EXECUTION & RULES ======================== */
@@ -940,16 +1178,25 @@ class RealPoolApp {
       tipX: this.tipX,
       tipY: this.tipY,
       elevation: this.elevation,
+      chalkLevel: this.chalkLevel,
     };
+
+    // Save for Slow-Mo Replay!
+    this.lastShotRecord = { preSnap, postSnap: null, shotPayload };
 
     if (this.mode === 'online') {
       this.online.sendShot({ ...shotPayload, snapshot: preSnap });
     }
 
+    // Consume chalk realistically (stronger spin uses slightly more chalk)
+    const spinUse = Math.hypot(this.tipX, this.tipY) / PHYSICS.MAX_TIP_OFFSET;
+    this.chalkLevel = Math.max(0.15, this.chalkLevel - (0.06 + spinUse * 0.14));
+    this._refreshChalkUI();
+
     this.scene.triggerStrikeAnimation(power);
     const res = this.physics.strikeCueBall(shotPayload);
     if (res?.miscue) {
-      this.showToast('滑杆 (Miscue)！击球点过于靠边缘');
+      this.showCallout('💥 滑杆 (Miscue)！记得擦巧克');
     }
 
     this.wasMoving = true;
@@ -959,16 +1206,42 @@ class RealPoolApp {
   _onBallsSettled() {
     this.wasMoving = false;
 
+    if (this.isReplaying) {
+      this._finishReplay();
+      return;
+    }
+
+    // Save post-shot resting snapshot for Slow-Mo Replay restore
+    if (this.lastShotRecord && !this.lastShotRecord.postSnap) {
+      this.lastShotRecord.postSnap = this.physics.getSnapshot();
+    }
+
+    // Broadcast Shot Callouts (Bank Shot / Combo / Double Pocket / Streak!)
+    const feats = this.physics.detectShotFeats();
+    const objPocketedCount = this.physics.shotEvents.filter((e) => e.type === 'pocket' && e.ballId !== 0).length;
+    const scratched = this.physics.shotEvents.some((e) => e.type === 'pocket' && e.ballId === 0);
+
+    if (objPocketedCount > 0 && !scratched) {
+      haptic([10, 40, 12]);
+      this.streakCount++;
+      if (feats.length > 0) {
+        this.showCallout(feats[0]);
+      } else if (this.streakCount >= 2) {
+        this.showCallout(`🔥 连进 ×${this.streakCount}！手感火热`);
+      }
+    } else {
+      this.streakCount = 0;
+    }
+
     if (this.mode === 'practice') {
       const cue = this.physics.getCueBall();
       if (cue && cue.pocketed) {
         this.physics.respawnCueBall(false);
         this.showToast('母球落袋，已自动复位');
       }
-      // Check if all object balls cleared
       const remaining = this.physics.balls.filter((b) => b.id !== 0 && !b.pocketed).length;
       if (remaining === 0) {
-        this.showToast('清台成功！已重新摆球');
+        this.showCallout('🏆 完美清台！');
         this.physics.resetRack(getDrillRack(this.currentDrill));
       }
       this._autoAimAtNearestTarget();
@@ -978,16 +1251,17 @@ class RealPoolApp {
     }
 
     if (this.mode === 'online' && this.remoteShotInFlight) {
-      // Wait for shooter's authoritative turn_sync (avoid double-evaluating)
       this.remoteShotInFlight = false;
       return;
     }
 
-    // Standard 8-Ball rules evaluation (AI mode or Online shooter)
     const state = this.rules.evaluateShot(this.physics.balls, this.physics.shotEvents);
     const cue = this.physics.getCueBall();
     if (cue && cue.pocketed) {
       this.physics.respawnCueBall(state.kitchenOnly);
+    }
+    if (this.lastShotRecord) {
+      this.lastShotRecord.postSnap = this.physics.getSnapshot();
     }
 
     if (this.mode === 'online') {
@@ -1008,7 +1282,6 @@ class RealPoolApp {
 
     this.showToast(state.lastSummary);
 
-    // Reset spin mildly after each turn for clean ergonomics
     this.tipX = 0;
     this.tipY = 0;
     this.elevation = 0;
@@ -1070,14 +1343,15 @@ class RealPoolApp {
       this.tipY = shot.tipY;
       this.elevation = shot.elevation;
 
-      // Brief aim telegraph so player watches AI line up!
       setTimeout(() => {
         if (this.mode !== 'ai' || this.rules.winner !== null) return;
+        const preSnap = this.physics.getSnapshot();
+        this.lastShotRecord = { preSnap, postSnap: null, shotPayload: shot };
         this.scene.triggerStrikeAnimation(shot.power);
         this.physics.strikeCueBall(shot);
         this.wasMoving = true;
       }, 650);
-    }, 900);
+    }, 850);
   }
 
   /* ======================== ONLINE HANDLERS ======================== */
@@ -1087,7 +1361,7 @@ class RealPoolApp {
       case 'room_created':
         this.el.lobbyOverlay.classList.add('hidden');
         this.el.waitingOverlay.classList.remove('hidden');
-        this.el.waitingTitle.textContent = '房间已创建，等待好友加入...';
+        this.el.waitingTitle.textContent = `${msg.gameType === '9ball' ? '9 球' : '8 球'}房间已创建，等待好友加入...`;
         this.el.waitingRoomBox.classList.remove('hidden');
         this.el.waitingCodeDisplay.textContent = msg.roomCode;
         break;
@@ -1122,17 +1396,13 @@ class RealPoolApp {
           cue.y = PHYSICS.R;
           cue.z = msg.z;
         }
-        if (msg.confirmed) {
-          this.rules.ballInHand = false;
-        }
+        if (msg.confirmed) this.rules.ballInHand = false;
         break;
       }
 
       case 'shoot': {
         if (this.mode !== 'online') return;
-        if (msg.snapshot) {
-          this.physics.loadSnapshot(msg.snapshot);
-        }
+        if (msg.snapshot) this.physics.loadSnapshot(msg.snapshot);
         this.aimAngle = msg.angle;
         this.tipX = msg.tipX || 0;
         this.tipY = msg.tipY || 0;
@@ -1149,9 +1419,7 @@ class RealPoolApp {
       case 'turn_sync': {
         if (this.mode !== 'online') return;
         this.remoteShotInFlight = false;
-        if (msg.snapshot) {
-          this.physics.loadSnapshot(msg.snapshot);
-        }
+        if (msg.snapshot) this.physics.loadSnapshot(msg.snapshot);
         this.wasMoving = false;
         this._applyTurnAfterSync(msg.ruleState);
         break;
@@ -1234,8 +1502,6 @@ class RealPoolApp {
   _refreshSpinUI() {
     const pctX = Math.round((this.tipX / PHYSICS.MAX_TIP_OFFSET) * 100);
     const pctY = Math.round((this.tipY / PHYSICS.MAX_TIP_OFFSET) * 100);
-
-    // Position red dot on both mini preview and large modal pad
     const leftPct = 50 + this.tipX * 50;
     const topPct = 50 - this.tipY * 50;
     this.el.spinDot.style.left = `${leftPct}%`;
@@ -1263,7 +1529,7 @@ class RealPoolApp {
     if (this.mode === 'practice') {
       this.el.playerACard.classList.add('active');
       this.el.playerAName.textContent = this.localName;
-      this.el.playerAGroup.textContent = '练习模式';
+      this.el.playerAGroup.textContent = this.currentDrill === 'full9' ? '9球练习' : '自由练习';
       const rem = this.physics.balls.filter((b) => b.id !== 0 && !b.pocketed).length;
       this.el.playerABalls.innerHTML = `<span style="font-size:11px;color:#93a7b8">剩余目标球: ${rem}</span>`;
       return;
@@ -1278,15 +1544,36 @@ class RealPoolApp {
     this.el.playerACard.classList.toggle('active', this.rules.turn === p0Idx);
     this.el.playerBCard.classList.toggle('active', this.rules.turn === p1Idx);
 
-    const groupLabel = (g) => (g === 'solid' ? '全色 1-7' : g === 'stripe' ? '花色 9-15' : '开放球局');
-    this.el.playerAGroup.textContent = groupLabel(this.rules.groups[p0Idx]);
-    this.el.playerBGroup.textContent = groupLabel(this.rules.groups[p1Idx]);
-
-    this._renderMiniBalls(this.el.playerABalls, this.rules.groups[p0Idx]);
-    this._renderMiniBalls(this.el.playerBBalls, this.rules.groups[p1Idx]);
+    if (this.gameType === '9ball') {
+      const lowId = this.rules.getLowestBallId(this.physics.balls);
+      this.el.playerAGroup.textContent = lowId ? `目标: ${lowId}号` : '9球';
+      this.el.playerBGroup.textContent = '美式9球';
+      this._render9BallSequence(this.el.playerABalls, lowId);
+      this.el.playerBBalls.innerHTML = '';
+    } else {
+      const groupLabel = (g) => (g === 'solid' ? '全色 1-7' : g === 'stripe' ? '花色 9-15' : '开放球局');
+      this.el.playerAGroup.textContent = groupLabel(this.rules.groups[p0Idx]);
+      this.el.playerBGroup.textContent = groupLabel(this.rules.groups[p1Idx]);
+      this._renderMiniBalls(this.el.playerABalls, this.rules.groups[p0Idx]);
+      this._renderMiniBalls(this.el.playerBBalls, this.rules.groups[p1Idx]);
+    }
 
     const turnName = this.rules.turn === p0Idx ? '轮到你击球' : `等待 ${this.playerNames[p1Idx]} 击球`;
     this.el.matchStatus.textContent = this.rules.isBreakShot ? `${turnName} (开球)` : turnName;
+  }
+
+  _render9BallSequence(container, lowId) {
+    container.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+      .map((id) => {
+        const spec = BALL_SPECS[id];
+        const b = this.physics.getBall(id);
+        const pocketed = b?.pocketed ? 'pocketed' : '';
+        const stripeCls = spec.stripe ? 'stripe' : '';
+        const targetCls = id === lowId ? 'target-now' : '';
+        const textCol = id === 8 ? '#fff' : '#111';
+        return `<span class="mini-ball ${stripeCls} ${pocketed} ${targetCls}" style="background:${spec.color};--ball-c:${spec.color};color:${textCol}">${id}</span>`;
+      })
+      .join('');
   }
 
   _renderMiniBalls(container, group) {
@@ -1335,17 +1622,13 @@ class RealPoolApp {
     this.el.btnOpenAuth.addEventListener('click', () => this._openAuthModal('login'));
     this.el.btnAuthClose.addEventListener('click', () => this.el.authModal.classList.add('hidden'));
 
-    // Tab switching
     this.el.authTabs.querySelectorAll('.auth-tab').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        this._openAuthModal(tab.getAttribute('data-tab'));
-      });
+      tab.addEventListener('click', () => this._openAuthModal(tab.getAttribute('data-tab')));
     });
 
     this.el.btnGoForgot.addEventListener('click', () => this._openAuthModal('forgot'));
     this.el.btnBackLogin.addEventListener('click', () => this._openAuthModal('login'));
 
-    // 1. Password Login
     this.el.formAuthLogin.addEventListener('submit', async (e) => {
       e.preventDefault();
       this._setAuthFeedback('');
@@ -1357,16 +1640,13 @@ class RealPoolApp {
         this.showToast('邮箱登录成功！');
       } catch (err) {
         this._setAuthFeedback(err.message, 'error');
-        if (err.message.includes('尚未验证')) {
-          this.el.btnResendConfirm.classList.remove('hidden');
-        }
+        if (err.message.includes('尚未验证')) this.el.btnResendConfirm.classList.remove('hidden');
       } finally {
         this.el.btnLoginSubmit.disabled = false;
         this.el.btnLoginSubmit.textContent = '立即登录';
       }
     });
 
-    // Resend signup confirmation email
     this.el.btnResendConfirm.addEventListener('click', async () => {
       const email = this.el.loginEmail.value.trim();
       if (!email) {
@@ -1381,7 +1661,6 @@ class RealPoolApp {
       }
     });
 
-    // 2. Email Registration
     this.el.formAuthRegister.addEventListener('submit', async (e) => {
       e.preventDefault();
       this._setAuthFeedback('');
@@ -1410,7 +1689,6 @@ class RealPoolApp {
       }
     });
 
-    // 3. Email OTP Send + Verify
     let otpCooldown = null;
     this.el.btnSendOtp.addEventListener('click', async () => {
       const email = this.el.otpEmail.value.trim();
@@ -1465,7 +1743,6 @@ class RealPoolApp {
       }
     });
 
-    // 4. Forgot Password
     this.el.formAuthForgot.addEventListener('submit', async (e) => {
       e.preventDefault();
       this._setAuthFeedback('');
@@ -1480,7 +1757,6 @@ class RealPoolApp {
       }
     });
 
-    // 5. Set New Password (Recovery callback)
     this.el.formAuthRecovery.addEventListener('submit', async (e) => {
       e.preventDefault();
       this._setAuthFeedback('');
@@ -1496,7 +1772,6 @@ class RealPoolApp {
       }
     });
 
-    // Profile Modal
     this.el.btnOpenProfile.addEventListener('click', () => this._openProfileModal());
     const closeProfile = () => this.el.profileModal.classList.add('hidden');
     this.el.btnProfileClose.addEventListener('click', closeProfile);
@@ -1571,13 +1846,12 @@ class RealPoolApp {
       const nick = profile?.nickname || user.user_metadata?.nickname || (user.email || '球手').split('@')[0];
       const wins = profile?.wins || 0;
       const losses = profile?.losses || 0;
-      const avatarChar = nick.slice(0, 1).toUpperCase();
 
       this.localName = nick.slice(0, 14);
       localStorage.setItem('realpool_name', this.localName);
       this.el.inputNickname.value = this.localName;
 
-      this.el.accountAvatarChar.textContent = avatarChar;
+      this.el.accountAvatarChar.textContent = nick.slice(0, 1).toUpperCase();
       this.el.accountDisplayName.textContent = this.localName;
       this.el.accountDisplayEmail.textContent = user.email || '';
       this.el.accountStatsBadge.textContent = `${wins}胜 ${losses}负`;
@@ -1635,6 +1909,15 @@ class RealPoolApp {
     }, 3000);
   }
 
+  showCallout(text) {
+    this.el.calloutBanner.textContent = text;
+    this.el.calloutBanner.classList.remove('hidden');
+    clearTimeout(this._calloutTimer);
+    this._calloutTimer = setTimeout(() => {
+      this.el.calloutBanner.classList.add('hidden');
+    }, 2200);
+  }
+
   /* ======================== MAIN 60FPS ANIMATION LOOP ======================== */
 
   _loop(now) {
@@ -1642,25 +1925,33 @@ class RealPoolApp {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
 
-    // 1. Step realistic 3D physics
+    // 1. Step 3D physics (0.45x slow-motion during replay!)
     if (this.physics.isMoving) {
-      this.physics.step(dt);
-      // Drain synthesized audio events
+      const simDt = this.isReplaying ? dt * 0.45 : dt;
+      this.physics.step(simDt);
+
       while (this.physics.soundQueue.length > 0) {
         this.audio.play(this.physics.soundQueue.shift());
       }
-      if (!this.physics.isMoving && this.wasMoving) {
+      while (this.physics.vfxQueue.length > 0) {
+        this.scene.spawnVfx(this.physics.vfxQueue.shift());
+      }
+      if (!this.physics.isMoving && (this.wasMoving || this.isReplaying)) {
         this._onBallsSettled();
       }
     }
 
-    // 2. Sync 3D ball meshes (positions + 3D spin quaternions)
+    // 2. Step 3D VFX Particles
+    this.scene.updateVfx(dt);
+
+    // 3. Sync 3D Ball Meshes + Contact AO Shadows
     this.scene.syncBallMeshes(this.physics.balls);
 
-    // 3. Update cue stick & aiming trajectory guides
+    // 4. Update Cue Stick, 3D Ghost Ball, Legal/Illegal Color & Massé Curve Guide
     const cue = this.physics.getCueBall();
     const showCue =
       this.mode !== 'lobby' &&
+      !this.isReplaying &&
       !this.physics.isMoving &&
       !this.ballInHand &&
       (this.mode === 'practice' || this.rules.winner === null);
@@ -1668,8 +1959,19 @@ class RealPoolApp {
     const isLocalAiming = this._canControlNow() && !this.ballInHand;
     const guideData =
       showCue && isLocalAiming && this.guideMode !== 'off'
-        ? this.physics.computeAimGuide(this.aimAngle, this.tipX, this.tipY)
+        ? this.physics.computeAimGuide(
+            this.aimAngle,
+            this.tipX,
+            this.tipY,
+            this.elevation,
+            Math.max(0.55, this.power)
+          )
         : null;
+
+    let targetLegal = true;
+    if (guideData && guideData.hitType === 'ball' && this.mode !== 'practice') {
+      targetLegal = this.rules.isTargetLegal(this.localPlayerIdx, guideData.hitBallId, this.physics.balls);
+    }
 
     this.scene.updateCueAndGuides({
       cueBall: cue,
@@ -1681,17 +1983,18 @@ class RealPoolApp {
       visible: showCue,
       guideData,
       guideMode: isLocalAiming ? this.guideMode : 'off',
+      targetLegal,
       ballInHand: this.ballInHand,
       bihValid: this.bihValid,
     });
 
-    // 4. Update Dual Camera (Cue View vs Full-Table Top-Down View)
+    // 5. Update Dual Camera (Club Showcase Orbit in Lobby / Cue View / Auto-Fit Top-Down)
     if (this.mode === 'lobby') {
-      // Gentle cinematic showcase orbit behind lobby glass
+      if (this.scene.chandelier) this.scene.chandelier.visible = true;
       const t = now * 0.00018;
       this.scene.camera.fov = 40;
       this.scene.camera.updateProjectionMatrix();
-      this.scene.camera.position.set(Math.cos(t) * 2.35, 1.35, Math.sin(t) * 1.95);
+      this.scene.camera.position.set(Math.cos(t) * 2.35, 1.28, Math.sin(t) * 1.95);
       this.scene.camera.up.set(0, 1, 0);
       this.scene.camera.lookAt(0, 0.03, 0);
     } else {
@@ -1705,7 +2008,7 @@ class RealPoolApp {
       });
     }
 
-    // 5. Update live Physics Telemetry HUD if open
+    // 6. Live Physics Telemetry HUD
     if (this.showTelemetry) {
       const tel = this.physics.getCueTelemetry();
       this.el.telSpeed.textContent = tel.speed.toFixed(2);

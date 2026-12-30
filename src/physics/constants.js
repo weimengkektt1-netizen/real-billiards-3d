@@ -18,9 +18,9 @@ export const PHYSICS = {
   MASS: 0.170,            // Ball mass (kg)
   G: 9.81,                // Gravity (m/s^2)
   MU_SLIDE: 0.20,         // Sliding friction coefficient (ball-cloth)
-  MU_ROLL: 0.014,         // Rolling resistance coefficient (Simonis 860 cloth)
+  MU_ROLL: 0.0135,        // Rolling resistance coefficient (Simonis 860 cloth)
   MU_SPIN: 0.044,         // Vertical spin decay friction
-  E_BB: 0.94,             // Ball-ball restitution
+  E_BB: 0.945,            // Ball-ball restitution (Aramith Tournament phenolic)
   MU_BB: 0.06,            // Ball-ball tangential friction (CIT & SIT throw!)
   E_CUSHION_BASE: 0.83,   // Cushion restitution at low speed
   E_CUSHION_MIN: 0.68,    // Cushion restitution floor at break speed
@@ -30,11 +30,82 @@ export const PHYSICS = {
   CUE_E: 0.78,            // Cue tip-ball restitution
   MAX_TIP_OFFSET: 0.62,   // Max normalized tip offset before miscue
   MIN_SHOT_SPEED: 0.18,   // Minimum soft touch speed (m/s)
-  MAX_SHOT_SPEED: 7.4,    // Monster pro break speed (m/s)
+  MAX_SHOT_SPEED: 7.8,    // Monster pro break speed (m/s)
   SUBSTEP_DT: 1 / 480,    // Deterministic fixed physics substep (480 Hz)
   STOP_V: 0.0045,         // Linear velocity stop threshold (m/s)
   STOP_W: 0.06,           // Angular velocity stop threshold (rad/s)
   SLIP_EPS: 0.008,        // Sliding -> pure rolling transition threshold
+};
+
+// Authentic Tournament Cloth Themes
+export const CLOTH_THEMES = {
+  simonis_blue: {
+    id: 'simonis_blue',
+    name: '赛事电光蓝',
+    desc: 'Matchroom / 莫斯考尼杯标准',
+    center: '#1767a8',
+    mid: '#115187',
+    edge: '#0c3c66',
+    dark: '#072847',
+    cushion: '#125994',
+    jaw: '#0d4473',
+    bounce: '#12538a',
+  },
+  tournament_teal: {
+    id: 'tournament_teal',
+    name: '赛级翠绿',
+    desc: 'Simonis 860 经典赛事绿',
+    center: '#137c5c',
+    mid: '#0e664b',
+    edge: '#0a503b',
+    dark: '#073c2c',
+    cushion: '#0e6c50',
+    jaw: '#0b563f',
+    bounce: '#0f6148',
+  },
+  emerald_club: {
+    id: 'emerald_club',
+    name: '英伦墨绿',
+    desc: '传统高端绅士球房',
+    center: '#156e3d',
+    mid: '#105730',
+    edge: '#0b4224',
+    dark: '#072f19',
+    cushion: '#115e34',
+    jaw: '#0c4727',
+    bounce: '#115931',
+  },
+  burgundy_vip: {
+    id: 'burgundy_vip',
+    name: '酒红爵士',
+    desc: '复古美式 VIP 会所',
+    center: '#7f1f2d',
+    mid: '#631622',
+    edge: '#4a1019',
+    dark: '#330a10',
+    cushion: '#6d1926',
+    jaw: '#52121c',
+    bounce: '#661824',
+  },
+};
+
+// Authentic Handcrafted Cue Styles
+export const CUE_STYLES = {
+  ebony_turquoise: {
+    id: 'ebony_turquoise',
+    name: '黑檀松石手工杆',
+    desc: '经典四尖插角 · 爱尔兰亚麻',
+  },
+  carbon_pro: {
+    id: 'carbon_pro',
+    name: '黑科技碳纤维杆',
+    desc: '哑光碳纤低偏移前肢 · 竞技红垫',
+  },
+  rosewood_vintage: {
+    id: 'rosewood_vintage',
+    name: '红木卷纹古典杆',
+    desc: '珍稀红木镶金 · 皮革缠把',
+  },
 };
 
 // Pockets: 4 corners + 2 sides
@@ -47,13 +118,10 @@ export const POCKETS = [
   { id: 5, name: '右下角袋', x: +(TABLE.HALF_L + 0.022), z: +(TABLE.HALF_W + 0.022), r: 0.067, type: 'corner' },
 ];
 
-// Build exact 6 main cushion segments + 12 angled pocket jaw segments
-// Each segment has endpoints (ax, az) -> (bx, bz) and an inward-facing normal (nx, nz)
 function makeSegment(ax, az, bx, bz, inwardX, inwardZ, kind = 'rail') {
   const dx = bx - ax;
   const dz = bz - az;
   const len = Math.hypot(dx, dz);
-  // Two candidate normals
   let nx = -dz / len;
   let nz = dx / len;
   if (nx * inwardX + nz * inwardZ < 0) {
@@ -71,45 +139,31 @@ export function buildCushionSegments() {
   const segs = [];
 
   // 6 Main Cushion Rails
-  // Top-left (-Z rail, x from -HL+CC to -SC)
   segs.push(makeSegment(-HL + CC, -HW, -SC, -HW, 0, 1, 'rail'));
-  // Top-right (-Z rail, x from +SC to +HL-CC)
   segs.push(makeSegment(SC, -HW, HL - CC, -HW, 0, 1, 'rail'));
-  // Bottom-left (+Z rail, x from -HL+CC to -SC)
   segs.push(makeSegment(-HL + CC, HW, -SC, HW, 0, -1, 'rail'));
-  // Bottom-right (+Z rail, x from +SC to +HL-CC)
   segs.push(makeSegment(SC, HW, HL - CC, HW, 0, -1, 'rail'));
-  // Left (-X rail, z from -HW+CC to +HW-CC)
   segs.push(makeSegment(-HL, -HW + CC, -HL, HW - CC, 1, 0, 'rail'));
-  // Right (+X rail, z from -HW+CC to +HW-CC)
   segs.push(makeSegment(HL, -HW + CC, HL, HW - CC, -1, 0, 'rail'));
 
-  // 4 Corner Pocket Jaw Pairs (8 jaw segments)
+  // 4 Corner Pocket Jaw Pairs
   const jawExtA = 0.082;
   const jawExtB = 0.095;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      // Jaw from horizontal rail knuckle into pocket
       const kx1 = sx * (HL - CC);
       const kz1 = sz * HW;
-      const jx1 = sx * (HL - CC + jawExtA);
-      const jz1 = sz * (HW + jawExtB);
-      segs.push(makeSegment(kx1, kz1, jx1, jz1, sx, -sz, 'jaw'));
+      segs.push(makeSegment(kx1, kz1, sx * (HL - CC + jawExtA), sz * (HW + jawExtB), sx, -sz, 'jaw'));
 
-      // Jaw from vertical rail knuckle into pocket
       const kx2 = sx * HL;
       const kz2 = sz * (HW - CC);
-      const jx2 = sx * (HL + jawExtB);
-      const jz2 = sz * (HW - CC + jawExtA);
-      segs.push(makeSegment(kx2, kz2, jx2, jz2, -sx, sz, 'jaw'));
+      segs.push(makeSegment(kx2, kz2, sx * (HL + jawExtB), sz * (HW - CC + jawExtA), -sx, sz, 'jaw'));
     }
   }
 
-  // 2 Side Pocket Jaw Pairs (4 jaw segments)
+  // 2 Side Pocket Jaw Pairs
   for (const sz of [-1, 1]) {
-    // Left jaw of side pocket
     segs.push(makeSegment(-SC, sz * HW, -SC + 0.015, sz * (HW + 0.095), 1, 0, 'jaw'));
-    // Right jaw of side pocket
     segs.push(makeSegment(SC, sz * HW, SC - 0.015, sz * (HW + 0.095), -1, 0, 'jaw'));
   }
 
@@ -138,35 +192,61 @@ export const BALL_SPECS = [
   { id: 15, color: '#7d1c24', stripe: true,  group: 'stripe', name: '15号花棕' },
 ];
 
-// Standard 8-Ball Triangle Rack (8 in center, one solid & one stripe in back corners)
+// Standard 8-Ball Triangle Rack (8 in center, solid & stripe in back corners)
 export function getStandard8BallRack() {
   const R = PHYSICS.R;
-  const gap = 0.00035; // Tiny realistic rack gap (0.35 mm) for clean deterministic break
+  const gap = 0.00025;
   const d = 2 * R + gap;
-  const dx = d * Math.sqrt(3) / 2;
+  const dx = (d * Math.sqrt(3)) / 2;
   const apexX = TABLE.FOOT_SPOT_X;
 
-  // Row layout: [rowIndex, colIndex, ballId]
-  // Row 0: [1]
-  // Row 1: [9, 2]
-  // Row 2: [3, 8, 10]
-  // Row 3: [11, 4, 12, 5]
-  // Row 4: [6, 13, 7, 14, 15] -> corners are 6 (solid) and 15 (stripe)!
   const rows = [
     [1],
     [9, 2],
     [3, 8, 10],
     [11, 4, 12, 5],
-    [6, 13, 7, 14, 15]
+    [6, 13, 7, 14, 15],
   ];
 
   const placements = [{ id: 0, x: TABLE.HEAD_STRING_X, z: 0 }];
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r];
     for (let c = 0; c < row.length; c++) {
-      const x = apexX + r * dx;
-      const z = (c - (row.length - 1) / 2) * d;
-      placements.push({ id: row[c], x, z });
+      placements.push({
+        id: row[c],
+        x: apexX + r * dx,
+        z: (c - (row.length - 1) / 2) * d,
+      });
+    }
+  }
+  return placements;
+}
+
+// Standard 9-Ball Diamond Rack (1 at apex on foot spot, 9 dead center!)
+export function getStandard9BallRack() {
+  const R = PHYSICS.R;
+  const gap = 0.00025;
+  const d = 2 * R + gap;
+  const dx = (d * Math.sqrt(3)) / 2;
+  const apexX = TABLE.FOOT_SPOT_X;
+
+  const rows = [
+    [1],
+    [2, 3],
+    [4, 9, 5],
+    [6, 7],
+    [8],
+  ];
+
+  const placements = [{ id: 0, x: TABLE.HEAD_STRING_X, z: 0.06 }];
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c++) {
+      placements.push({
+        id: row[c],
+        x: apexX + r * dx,
+        z: (c - (row.length - 1) / 2) * d,
+      });
     }
   }
   return placements;
@@ -175,6 +255,8 @@ export function getStandard8BallRack() {
 // Practice drill setups
 export function getDrillRack(drillName) {
   switch (drillName) {
+    case 'full9':
+      return getStandard9BallRack();
     case 'straight':
       return [
         { id: 0, x: -0.45, z: 0.0 },
@@ -200,8 +282,8 @@ export function getDrillRack(drillName) {
     case 'masse':
       return [
         { id: 0, x: -0.55, z: 0.05 },
-        { id: 8, x: 0.05, z: 0.05 },   // Obstacle ball directly blocking!
-        { id: 1, x: 0.72, z: -0.22 },  // Target ball hidden behind 8-ball
+        { id: 8, x: 0.05, z: 0.05 },
+        { id: 1, x: 0.72, z: -0.22 },
         { id: 4, x: 0.78, z: 0.28 },
       ];
     case 'full8':

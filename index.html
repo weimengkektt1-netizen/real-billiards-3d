@@ -50,6 +50,9 @@
         <button id="btn-camera" class="pill-btn" title="切换视角">
           <span id="camera-label">球杆视角</span>
         </button>
+        <button id="btn-customize-hud" class="icon-btn" title="球台与球杆定制" aria-label="球台与球杆定制">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
         <button id="btn-sound" class="icon-btn" title="音效开关" aria-label="音效开关">
           <svg id="icon-sound-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
@@ -78,21 +81,31 @@
       <button id="btn-cam-up" class="cam-step-btn" aria-label="抬高视角">+</button>
     </div>
 
+    <!-- Broadcast Shot Callout Banner (Bank Shot / Combo / Streak!) -->
+    <div id="callout-banner" class="callout-banner hidden"></div>
+
+    <!-- Slow-Mo Replay Active Banner -->
+    <button id="replay-banner" class="replay-banner hud hidden">● 0.45× 慢动作回放中 · 点击跳过</button>
+
     <!-- Practice Tools (only visible in Practice Mode) -->
     <div id="practice-tools" class="hud hidden">
       <button id="btn-undo-shot" class="tool-chip" title="撤回上一杆">↺ 悔杆</button>
+      <button id="btn-replay-shot" class="tool-chip" title="慢动作回放上一杆">▶ 回放</button>
+      <button id="btn-chalk-practice" class="tool-chip chalk-chip" title="擦巧克防止滑杆">🟦 巧克 100%</button>
       <button id="btn-place-cue" class="tool-chip" title="自由摆放母球">◎ 摆母球</button>
       <button id="btn-guide-mode" class="tool-chip" title="切换瞄准辅助线">辅助: 真实短线</button>
       <button id="btn-drill-menu" class="tool-chip" title="切换练习球型">球型</button>
       <button id="btn-telemetry-toggle" class="tool-chip" title="物理数据">物理数据</button>
     </div>
 
-    <!-- Online Quick Chat (only visible in Online Mode) -->
+    <!-- Match Tools (AI & Online: Chalk + Replay/Quick Chat) -->
     <div id="online-chat-bar" class="hud hidden">
-      <button class="chat-chip" data-msg="好球！👏">好球</button>
-      <button class="chat-chip" data-msg="神仙球！🔥">神仙球</button>
-      <button class="chat-chip" data-msg="失误了 😅">失误了</button>
-      <button class="chat-chip" data-msg="稳住 🎯">稳住</button>
+      <button id="btn-chalk-match" class="tool-chip chalk-chip" title="擦巧克增加皮头摩擦力">🟦 巧克 100%</button>
+      <button id="btn-replay-ai" class="tool-chip hidden" title="慢动作回放上一杆">▶ 慢放回放</button>
+      <button class="chat-chip online-only" data-msg="好球！👏">好球</button>
+      <button class="chat-chip online-only" data-msg="神仙球！🔥">神仙球</button>
+      <button class="chat-chip online-only" data-msg="失误了 😅">失误了</button>
+      <button class="chat-chip online-only" data-msg="稳住 🎯">稳住</button>
     </div>
 
     <!-- Left Side: Power Cue Pull-Back Control -->
@@ -119,10 +132,11 @@
       </button>
 
       <div id="fine-aim-wrap" class="fine-aim-wrap" title="微调瞄准">
-        <div class="fine-aim-title">微调</div>
+        <button id="btn-aim-micro-left" class="micro-aim-btn" aria-label="向左微调">▲</button>
         <div id="fine-aim-wheel" class="fine-aim-wheel">
           <div id="fine-aim-ticks" class="fine-aim-ticks"></div>
         </div>
+        <button id="btn-aim-micro-right" class="micro-aim-btn" aria-label="向右微调">▼</button>
       </div>
     </div>
 
@@ -180,8 +194,12 @@
         </div>
         <div class="drill-grid">
           <button class="drill-card" data-drill="full8">
-            <strong>标准 15 球开球局</strong>
+            <strong>标准 15 球开球局 (8球)</strong>
             <span>完整 8 球排球，自由清台练习</span>
+          </button>
+          <button class="drill-card" data-drill="full9">
+            <strong>标准 9 球菱形开球局</strong>
+            <span>美式职业 9 球排球，练习冲球与清台</span>
           </button>
           <button class="drill-card" data-drill="straight">
             <strong>高/低杆直线球</strong>
@@ -248,24 +266,39 @@
         </div>
 
         <div class="lobby-name-row">
-          <label for="input-nickname">玩家昵称</label>
+          <label for="input-nickname">昵称</label>
           <input id="input-nickname" type="text" maxlength="14" placeholder="输入你的昵称" />
+          <div class="seg-group" id="seg-ruleset" title="对战规则">
+            <button type="button" class="seg-btn active" data-rule="8ball">8球</button>
+            <button type="button" class="seg-btn" data-rule="9ball">9球</button>
+          </div>
         </div>
 
         <div class="mode-grid">
-          <button id="btn-mode-practice" class="mode-btn primary-mode">
-            <div class="mode-title">🎯 单人自由练习</div>
-            <div class="mode-desc">高/低杆、加塞、扎杆弧线、悔杆、物理遥测、多球型训练</div>
-          </button>
+          <div class="mode-row-2">
+            <button id="btn-mode-practice" class="mode-btn primary-mode">
+              <div class="mode-title">🎯 自由练习</div>
+              <div class="mode-desc">弧线/悔杆/慢放/6球型</div>
+            </button>
 
-          <button id="btn-mode-ai" class="mode-btn">
-            <div class="mode-title">🤖 单人 8 球实战 (vs AI)</div>
-            <div class="mode-desc">标准中式/美式 8 球规则，单人对抗智能 AI 球手</div>
-          </button>
+            <div class="mode-btn ai-card-btn">
+              <button id="btn-mode-ai" class="ai-launch-hit">
+                <div class="mode-title">🤖 人机实战</div>
+                <div class="mode-desc" id="ai-mode-sub">标准 8 球 vs 俱乐部 AI</div>
+              </button>
+              <div class="ai-diff-row" id="seg-ai-diff">
+                <button type="button" class="diff-pill" data-diff="easy">新手</button>
+                <button type="button" class="diff-pill active" data-diff="medium">俱乐部</button>
+                <button type="button" class="diff-pill" data-diff="pro">职业</button>
+              </div>
+            </div>
+          </div>
 
           <div class="online-box">
-            <div class="mode-title">🌐 双人线上对战</div>
-            <div class="mode-desc">实时同步击球与 3D 物理轨迹，支持手机跨设备联机</div>
+            <div class="online-head">
+              <div class="mode-title">🌐 双人线上对战</div>
+              <span id="online-rule-tag" class="rule-tag">8 球对战</span>
+            </div>
             <div class="online-actions">
               <button id="btn-online-create" class="primary-btn">创建房间</button>
               <button id="btn-online-quick" class="secondary-btn">随机匹配</button>
@@ -279,8 +312,59 @@
         </div>
 
         <div class="lobby-footer">
-          <button id="btn-lobby-fullscreen" class="secondary-btn">⛶ 进入网页全屏</button>
-          <button id="btn-resume-game" class="primary-btn hidden">返回当前对局</button>
+          <button id="btn-open-customize" class="secondary-btn">🎨 球台与球杆</button>
+          <button id="btn-lobby-fullscreen" class="secondary-btn">⛶ 网页全屏</button>
+          <button id="btn-resume-game" class="primary-btn hidden">返回对局</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Equipment & Table Theme Customization Modal -->
+    <div id="customize-modal" class="modal-backdrop hidden">
+      <div class="glass-panel customize-panel">
+        <div class="panel-header">
+          <h3>🎨 赛级装备与球台定制</h3>
+          <button id="btn-customize-close" class="icon-btn small">✕</button>
+        </div>
+
+        <div class="custom-section-title">台呢材质配色（Simonis 860 精纺）</div>
+        <div class="theme-grid" id="cloth-theme-grid">
+          <button class="theme-card" data-cloth="simonis_blue">
+            <span class="swatch" style="background:linear-gradient(135deg,#1767a8,#0a365c)"></span>
+            <div><strong>赛事电光蓝</strong><span>Matchroom 职业蓝</span></div>
+          </button>
+          <button class="theme-card" data-cloth="tournament_teal">
+            <span class="swatch" style="background:linear-gradient(135deg,#137c5c,#094432)"></span>
+            <div><strong>赛级翠绿</strong><span>经典赛事翡翠绿</span></div>
+          </button>
+          <button class="theme-card" data-cloth="emerald_club">
+            <span class="swatch" style="background:linear-gradient(135deg,#156e3d,#09331c)"></span>
+            <div><strong>英伦墨绿</strong><span>高端绅士俱乐部</span></div>
+          </button>
+          <button class="theme-card" data-cloth="burgundy_vip">
+            <span class="swatch" style="background:linear-gradient(135deg,#7f1f2d,#3e0d14)"></span>
+            <div><strong>酒红爵士</strong><span>复古 VIP 球房</span></div>
+          </button>
+        </div>
+
+        <div class="custom-section-title" style="margin-top:14px">职业手工球杆</div>
+        <div class="cue-grid" id="cue-style-grid">
+          <button class="cue-card" data-cue="ebony_turquoise">
+            <strong>黑檀松石手工杆</strong>
+            <span>经典 4 尖插角 · 硬枫木前肢 · 爱尔兰亚麻</span>
+          </button>
+          <button class="cue-card" data-cue="carbon_pro">
+            <strong>黑科技碳纤维杆 (Pro)</strong>
+            <span>哑光碳纤前肢 · 红色先角垫 · 竞技防滑握把</span>
+          </button>
+          <button class="cue-card" data-cue="rosewood_vintage">
+            <strong>红木卷纹古典杆</strong>
+            <span>珍稀红木镶金 · 蜂蜜枫木 · 栗色皮革握把</span>
+          </button>
+        </div>
+
+        <div class="panel-actions">
+          <button id="btn-customize-done" class="primary-btn">完成设置</button>
         </div>
       </div>
     </div>

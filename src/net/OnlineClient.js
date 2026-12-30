@@ -29,6 +29,7 @@ export class OnlineClient {
     this.conn = null;
     this.connected = false;
     this.roomCode = null;
+    this.gameType = '8ball';
     this.playerIndex = -1;
     this.localName = '球手';
     this.remoteName = '对手';
@@ -174,6 +175,7 @@ export class OnlineClient {
         conn.send({
           type: 'match_start',
           roomCode: this.roomCode,
+          gameType: this.gameType,
           playerIndex: 1,
           players: names,
           firstTurn,
@@ -183,6 +185,7 @@ export class OnlineClient {
         this.handlers.onMessage?.({
           type: 'match_start',
           roomCode: this.roomCode,
+          gameType: this.gameType,
           playerIndex: 0,
           players: names,
           firstTurn,
@@ -223,6 +226,7 @@ export class OnlineClient {
     this.conn?.send({
       type: 'match_start',
       roomCode: this.roomCode,
+      gameType: this.gameType,
       playerIndex: 1,
       players: names,
       firstTurn,
@@ -230,6 +234,7 @@ export class OnlineClient {
     this.handlers.onMessage?.({
       type: 'match_start',
       roomCode: this.roomCode,
+      gameType: this.gameType,
       playerIndex: 0,
       players: names,
       firstTurn,
@@ -248,11 +253,12 @@ export class OnlineClient {
     }
   }
 
-  async createRoom(name) {
+  async createRoom(name, gameType = '8ball') {
     this.localName = String(name || '玩家1').slice(0, 14);
+    this.gameType = gameType === '9ball' ? '9ball' : '8ball';
     const wsOk = await this._tryConnectWS();
     if (wsOk) {
-      this.send({ type: 'create_room', name: this.localName });
+      this.send({ type: 'create_room', name: this.localName, gameType: this.gameType });
       return;
     }
 
@@ -270,7 +276,7 @@ export class OnlineClient {
       this._wireP2PConnection(conn, true);
     });
 
-    this.handlers.onMessage?.({ type: 'room_created', roomCode: code });
+    this.handlers.onMessage?.({ type: 'room_created', roomCode: code, gameType: this.gameType });
   }
 
   async joinRoom(roomCode, name) {
@@ -318,11 +324,12 @@ export class OnlineClient {
     });
   }
 
-  async quickMatch(name) {
+  async quickMatch(name, gameType = '8ball') {
     this.localName = String(name || '球手').slice(0, 14);
+    this.gameType = gameType === '9ball' ? '9ball' : '8ball';
     const wsOk = await this._tryConnectWS();
     if (wsOk) {
-      this.send({ type: 'quick_match', name: this.localName });
+      this.send({ type: 'quick_match', name: this.localName, gameType: this.gameType });
       return;
     }
     throw new Error('当前为静态网页模式，请使用「创建房间」并分享链接/房间号给好友联机！');
@@ -339,6 +346,7 @@ export class OnlineClient {
 
   leaveRoom() {
     this.roomCode = null;
+    this.gameType = '8ball';
     this.playerIndex = -1;
     if (this.transport === 'ws') {
       this.send({ type: 'leave_room' });

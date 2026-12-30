@@ -99,6 +99,7 @@ function startRoomMatch(room) {
     send(p.ws, {
       type: 'match_start',
       roomCode: room.code,
+      gameType: room.gameType || '8ball',
       playerIndex: p.index,
       players: names,
       firstTurn: breakPlayer,
@@ -128,8 +129,10 @@ wss.on('connection', (ws) => {
         leaveRoom(ws);
         const code = generateRoomCode();
         const name = String(msg.name || '玩家1').slice(0, 14);
+        const gameType = msg.gameType === '9ball' ? '9ball' : '8ball';
         const room = {
           code,
+          gameType,
           players: [{ ws, name, index: 0 }],
           started: false,
           rematchVotes: new Set(),
@@ -137,7 +140,7 @@ wss.on('connection', (ws) => {
         rooms.set(code, room);
         ws._roomCode = code;
         ws._playerIndex = 0;
-        send(ws, { type: 'room_created', roomCode: code });
+        send(ws, { type: 'room_created', roomCode: code, gameType });
         break;
       }
 
@@ -164,15 +167,17 @@ wss.on('connection', (ws) => {
       case 'quick_match': {
         leaveRoom(ws);
         const name = String(msg.name || '球手').slice(0, 14);
-        // Clean dead entries
+        const gameType = msg.gameType === '9ball' ? '9ball' : '8ball';
         while (quickQueue.length > 0 && quickQueue[0].ws.readyState !== 1) {
           quickQueue.shift();
         }
-        if (quickQueue.length > 0) {
-          const opp = quickQueue.shift();
+        const oppIdx = quickQueue.findIndex((q) => q.gameType === gameType);
+        if (oppIdx !== -1) {
+          const [opp] = quickQueue.splice(oppIdx, 1);
           const code = generateRoomCode();
           const room = {
             code,
+            gameType,
             players: [
               { ws: opp.ws, name: opp.name, index: 0 },
               { ws, name, index: 1 },
@@ -187,8 +192,8 @@ wss.on('connection', (ws) => {
           ws._playerIndex = 1;
           startRoomMatch(room);
         } else {
-          quickQueue.push({ ws, name });
-          send(ws, { type: 'queued' });
+          quickQueue.push({ ws, name, gameType });
+          send(ws, { type: 'queued', gameType });
         }
         break;
       }

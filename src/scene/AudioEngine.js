@@ -163,6 +163,12 @@ export class AudioEngine {
       case 'pocket':
         this._playPocketDrop(now, intensity, pan, event.pocketedCount || 1);
         break;
+      case 'chalk':
+        this._playChalkBrush(now);
+        break;
+      case 'tick':
+        this._playUiTick(now, intensity);
+        break;
     }
   }
 
@@ -503,5 +509,52 @@ export class AudioEngine {
       muffledPocketClack(tClack2, vol * 0.24);
     }
     leatherThump(tClack1 + 0.04, 96, vol * 0.28, 0.06);
+  }
+
+  /**
+   * Authentic Master Chalk Cube Brushing Sound (3 rhythmic gritty dry swipes over leather tip!)
+   */
+  _playChalkBrush(now) {
+    if (!this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const out = this.masterBus;
+
+    [0, 0.11, 0.22].forEach((offset, idx) => {
+      const t = now + offset;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(3200 + idx * 450, t);
+      bp.Q.setValueAtTime(1.4, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.082);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(out);
+      src.start(t, Math.random() * 0.12, 0.09);
+    });
+  }
+
+  /**
+   * Tactile micro-click for power bar tension thresholds
+   */
+  _playUiTick(now, intensity = 0.4) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920 + intensity * 520, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.045, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.012);
+    osc.connect(g);
+    g.connect(this.masterBus);
+    osc.start(now);
+    osc.stop(now + 0.015);
   }
 }

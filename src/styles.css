@@ -247,6 +247,10 @@ body,
   flex-wrap: wrap;
 }
 
+.mini-balls:empty {
+  display: none;
+}
+
 .mini-ball {
   width: 14px;
   height: 14px;
@@ -1411,4 +1415,258 @@ input[type="password"]:focus {
     gap: 4px;
     padding: 4px 7px;
   }
+}
+
+/* ======================== AAA POLISH: LOBBY, CUSTOMIZE, CALLOUTS, MICRO-AIM ======================== */
+
+.seg-group {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.seg-btn.active {
+  background: rgba(34, 211, 156, 0.24);
+  color: #8bf7d3;
+}
+
+.mode-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ai-card-btn {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.ai-launch-hit {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ai-diff-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.diff-pill {
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.diff-pill.active {
+  border-color: var(--accent);
+  background: rgba(34, 211, 156, 0.22);
+  color: #96fce0;
+}
+
+.online-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.rule-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 194, 66, 0.16);
+  color: #ffe399;
+}
+
+/* Micro-Aim Buttons flanking Fine-Tune Wheel */
+.micro-aim-btn {
+  width: 34px;
+  height: 24px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: #d6e6f2;
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.micro-aim-btn:active {
+  transform: scale(0.92);
+  border-color: var(--accent);
+  color: #8bf7d3;
+}
+
+/* Broadcast Shot Callout Banner */
+.callout-banner {
+  position: fixed;
+  top: 26%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(16, 46, 38, 0.92), rgba(14, 24, 34, 0.92));
+  border: 1.5px solid rgba(245, 194, 66, 0.72);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 24px rgba(245, 194, 66, 0.25);
+  color: #ffeaad;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  pointer-events: none;
+  animation: calloutPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes calloutPop {
+  from { opacity: 0; transform: translate(-50%, -35%) scale(0.82); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Slow-Mo Replay Pill */
+.replay-banner {
+  top: calc(96px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(180, 32, 48, 0.9);
+  border: 1px solid rgba(255, 160, 170, 0.6);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.chalk-chip.low {
+  border-color: rgba(255, 193, 7, 0.75);
+  color: #ffe082;
+}
+
+/* Target highlight pulse for 9-ball current lowest ball */
+.mini-ball.target-now {
+  box-shadow: 0 0 0 2px #f5c242, 0 0 10px rgba(245, 194, 66, 0.85);
+  transform: scale(1.14);
+}
+
+/* Equipment & Cloth Theme Customization Modal */
+.customize-panel {
+  width: min(440px, 94vw);
+}
+
+.custom-section-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.theme-card,
+.cue-card {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.theme-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-card .swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+.theme-card strong,
+.cue-card strong {
+  display: block;
+  font-size: 13px;
+}
+
+.theme-card span,
+.cue-card span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.theme-card.active,
+.cue-card.active {
+  border-color: var(--accent);
+  background: rgba(34, 211, 156, 0.14);
+}
+
+.cue-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* Keep lobby compact so it fits cleanly with zero vertical scrollbar on 650px viewports */
+.lobby-name-row {
+  margin-bottom: 10px;
+}
+
+.account-bar {
+  margin-bottom: 10px;
+  padding: 8px 11px;
+}
+
+.online-box {
+  padding: 10px 13px;
+}
+
+.lobby-footer {
+  margin-top: 11px;
 }
